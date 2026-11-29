@@ -19,7 +19,7 @@ class GoogleGeminiCLIThinker(OpenAIThinker):
     and calls the OpenAI-compatible Gemini API endpoint.
     """
 
-    def __init__(self, default_model: str = "gemini-2.0-flash"):
+    def __init__(self, default_model: str = "gemini-3.6-flash"):
         self._store = OAuthTokenStore()
 
         super().__init__(
