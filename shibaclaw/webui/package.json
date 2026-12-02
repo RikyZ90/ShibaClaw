@@ -1,6 +1,6 @@
 {
   "name": "shibaclaw-webui",
-  "version": "1.1.8",
+  "version": "1.1.9",
   "description": "ShibaClaw WebUI static assets",
   "private": true,
   "scripts": {

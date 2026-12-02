@@ -1,3 +1,14 @@
+## [1.1.9] - 2026-12-02
+
+### Fixed
+- Replace the retired `gemini-2.0-flash` default with `gemini-3.6-flash` for Gemini API-key and OAuth onboarding. Existing configurations are not migrated automatically; select a supported model if you still use Gemini 2.0 Flash. ([#204](https://github.com/RikyZ90/ShibaClaw/pull/204), thanks @leninworld)
+
+### Tests
+- Add MCP OAuth regression coverage for callback failures, login cancellation, and retries. ([#203](https://github.com/RikyZ90/ShibaClaw/pull/203))
+
+### Changed
+- Remove GitHub Sponsors and Ko-fi links from the repository and website.
+
 ## [1.1.8] - 2026-11-20
 
 ### Added
