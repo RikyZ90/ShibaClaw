@@ -1,3 +1,8 @@
+## [1.1.10] - 2026-12-03
+
+### Security
+- Update the WhatsApp bridge WebSocket library to ws 8.23.0.
+
 ## [1.1.9] - 2026-12-02
 
 ### Fixed

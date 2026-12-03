@@ -1,46 +1,56 @@
 {
-    "version": "1.1.9",
-    "release_notes": "Update Gemini onboarding to Gemini 3.6 Flash and add regression coverage for MCP OAuth callback failures, cancellation, and retry. Existing configurations using Gemini 2.0 Flash must select a supported model manually.",
+    "version": "1.1.10",
+    "release_notes": "Security update: ship ws 8.23.0 in the WhatsApp bridge.",
     "changes": [
         {
             "path": "pyproject.toml",
             "overwrite": true,
-            "note": "Set the package version to v1.1.9."
+            "note": "Set the package version to v1.1.10."
         },
         {
             "path": "uv.lock",
             "overwrite": true,
-            "note": "Lock package version 1.1.9."
+            "note": "Lock package version 1.1.10."
         },
         {
             "path": "CHANGELOG.md",
             "overwrite": true,
-            "note": "Document the v1.1.9 release."
+            "note": "Document the v1.1.10 release."
         },
         {
             "path": "shibaclaw/updater/update_manifest.json",
             "overwrite": true,
-            "note": "Publish the v1.1.9 updater manifest."
+            "note": "Publish the v1.1.10 updater manifest."
         },
         {
             "path": "update_manifest.json",
             "overwrite": true,
-            "note": "Synchronize the v1.1.9 root updater manifest."
+            "note": "Synchronize the v1.1.10 root updater manifest."
         },
         {
             "path": "shibaclaw/desktop/app.manifest",
             "overwrite": true,
-            "note": "Set the Windows application identity to v1.1.9."
+            "note": "Set the Windows application identity to v1.1.10."
         },
         {
             "path": "shibaclaw/webui/package.json",
             "overwrite": true,
-            "note": "Set the WebUI package version to v1.1.9."
+            "note": "Set the WebUI package version to v1.1.10."
         },
         {
             "path": "shibaclaw/webui/package-lock.json",
             "overwrite": true,
             "note": "Synchronize WebUI package metadata."
+        },
+        {
+            "path": "plugins/shibaclaw-channel-whatsapp/shibaclaw_channel_whatsapp/bridge/package.json",
+            "overwrite": true,
+            "note": "Require ws 8.23.0 or later."
+        },
+        {
+            "path": "plugins/shibaclaw-channel-whatsapp/shibaclaw_channel_whatsapp/bridge/package-lock.json",
+            "overwrite": true,
+            "note": "Lock the WhatsApp WebSocket dependency to ws 8.23.0."
         }
     ]
 }
