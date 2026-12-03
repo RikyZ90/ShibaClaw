@@ -1,6 +1,6 @@
 {
     "version": "1.1.10",
-    "release_notes": "Security update: ship ws 8.23.0 in the WhatsApp bridge.",
+    "release_notes": "Security update: ship ws 8.23.0 in the WhatsApp bridge and require lxml-html-clean 0.4.7 or later for web extraction.",
     "changes": [
         {
             "path": "pyproject.toml",

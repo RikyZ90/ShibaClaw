@@ -2,6 +2,7 @@
 
 ### Security
 - Update the WhatsApp bridge WebSocket library to ws 8.23.0.
+- Require lxml-html-clean 0.4.7 or later for the local web extraction fallback.
 
 ## [1.1.9] - 2026-12-02
 
