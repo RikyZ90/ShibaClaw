@@ -79,7 +79,7 @@ class AzureOpenAIThinker(Thinker):
         if reasoning_effort:
             return False
         name = deployment_name.lower()
-        return not any(token in name for token in ("gpt-5", "o1", "o3", "o4"))
+        return not any(token in name for token in ("gpt-5", "gpt-6", "o1", "o3", "o4"))
 
     def _prepare_request_payload(
         self,

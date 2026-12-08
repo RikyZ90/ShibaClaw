@@ -12,6 +12,7 @@ from shibaclaw.agent.loop import ShibaBrain
 from shibaclaw.cli.base import _make_provider
 from shibaclaw.config.schema import Config
 from shibaclaw.helpers.model_ids import canonicalize_model_id, configured_provider_names, raw_model_id, split_model_id
+from shibaclaw.thinkers.azure_openai_provider import AzureOpenAIThinker
 from shibaclaw.webui.agent_manager import agent_manager
 from shibaclaw.webui.routers import settings
 
@@ -105,6 +106,32 @@ def test_legacy_base_only_provider_remains_configured_without_key(provider):
     })
     assert provider in configured_provider_names(cfg)
     assert _make_provider(cfg, exit_on_error=False) is not None
+
+
+@pytest.mark.parametrize(
+    "deployment_name",
+    ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "my-GPT-6.2-sol-prod"],
+)
+def test_azure_gpt6_deployments_omit_temperature(deployment_name):
+    thinker = object.__new__(AzureOpenAIThinker)
+
+    payload = thinker._prepare_request_payload(
+        deployment_name,
+        [{"role": "user", "content": "Hello"}],
+    )
+
+    assert "temperature" not in payload
+
+
+def test_azure_gpt4_deployment_keeps_temperature():
+    thinker = object.__new__(AzureOpenAIThinker)
+
+    payload = thinker._prepare_request_payload(
+        "gpt-4.1",
+        [{"role": "user", "content": "Hello"}],
+    )
+
+    assert payload["temperature"] == 0.7
 
 
 @pytest.mark.parametrize("provider", ["anthropic", "xai"])
