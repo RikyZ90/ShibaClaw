@@ -1,9 +1,9 @@
-"""Azure OpenAI provider implementation with API version 2024-10-21."""
+"""Azure OpenAI Chat Completions and Responses provider implementation."""
 
 from __future__ import annotations
 
-import uuid
 import json
+import uuid
 from typing import Any
 from urllib.parse import urljoin
 
@@ -11,8 +11,15 @@ import httpx
 import json_repair
 
 from shibaclaw.thinkers.base import LLMResponse, Thinker, ToolCallRequest
+from shibaclaw.thinkers.openai_codex_provider import (
+    _convert_messages,
+    _convert_tools,
+    _iter_sse,
+    _map_finish_reason,
+)
 
 _AZURE_MSG_KEYS = frozenset({"role", "content", "tool_calls", "tool_call_id", "name"})
+_RESPONSES_API_TOOL_DEPLOYMENTS = ("gpt-6.2-sol",)
 
 
 class AzureOpenAIThinker(Thinker):
@@ -22,6 +29,7 @@ class AzureOpenAIThinker(Thinker):
     Features:
     - Hardcoded API version 2024-10-21
     - Uses model field as Azure deployment name in URL path
+    - Routes tool calls for selected deployments through the v1 Responses API
     - Uses api-key header instead of Authorization Bearer
     - Uses max_completion_tokens instead of max_tokens
     - Direct HTTP calls, bypasses LiteLLM
@@ -60,6 +68,10 @@ class AzureOpenAIThinker(Thinker):
 
         url = urljoin(base_url, f"openai/deployments/{deployment_name}/chat/completions")
         return f"{url}?api-version={self.api_version}"
+
+    def _build_responses_url(self) -> str:
+        """Build the Azure OpenAI v1 Responses URL."""
+        return urljoin(self.api_base, "openai/v1/responses")
 
     def _build_headers(self) -> dict[str, str]:
         """Build headers for Azure OpenAI API with api-key header."""
@@ -114,6 +126,153 @@ class AzureOpenAIThinker(Thinker):
 
         return payload
 
+    @staticmethod
+    def _uses_responses_api(
+        deployment_name: str,
+        tools: list[dict[str, Any]] | None,
+    ) -> bool:
+        """Return whether this tool request needs Azure's Responses API."""
+        name = deployment_name.lower()
+        return bool(tools) and any(
+            token in name for token in _RESPONSES_API_TOOL_DEPLOYMENTS
+        )
+
+    @staticmethod
+    def _convert_responses_tool_choice(
+        tool_choice: str | dict[str, Any] | None,
+    ) -> str | dict[str, Any]:
+        """Convert a Chat Completions named-function choice to Responses format."""
+        if not tool_choice:
+            return "auto"
+        if isinstance(tool_choice, dict) and tool_choice.get("type") == "function":
+            function = tool_choice.get("function")
+            if isinstance(function, dict) and function.get("name"):
+                return {"type": "function", "name": function["name"]}
+        return tool_choice
+
+    def _prepare_responses_payload(
+        self,
+        deployment_name: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int,
+        reasoning_effort: str | None,
+        tool_choice: str | dict[str, Any] | None,
+        *,
+        stream: bool = False,
+    ) -> dict[str, Any]:
+        """Prepare an Azure OpenAI Responses API request."""
+        _, input_items = _convert_messages(messages)
+        instructions = "\n\n".join(
+            message["content"]
+            for message in messages
+            if message.get("role") == "system"
+            and isinstance(message.get("content"), str)
+            and message["content"]
+        )
+        for item in input_items:
+            if item.get("type") in {"function_call", "message"}:
+                item.pop("id", None)
+                item.pop("status", None)
+        payload: dict[str, Any] = {
+            "model": deployment_name,
+            "input": input_items,
+            "instructions": instructions,
+            "tools": _convert_tools(tools),
+            "tool_choice": self._convert_responses_tool_choice(tool_choice),
+            "max_output_tokens": max(1, max_tokens),
+            "store": False,
+        }
+        if reasoning_effort:
+            payload["reasoning"] = {"effort": reasoning_effort}
+        if stream:
+            payload["stream"] = True
+        return payload
+
+    async def _chat_responses(
+        self,
+        deployment_name: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int,
+        reasoning_effort: str | None,
+        tool_choice: str | dict[str, Any] | None,
+    ) -> LLMResponse:
+        url = self._build_responses_url()
+        payload = self._prepare_responses_payload(
+            deployment_name,
+            messages,
+            tools,
+            max_tokens,
+            reasoning_effort,
+            tool_choice,
+        )
+        try:
+            async with httpx.AsyncClient(timeout=60.0, verify=True) as client:
+                response = await client.post(
+                    url,
+                    headers=self._build_headers(),
+                    json=payload,
+                )
+                if response.status_code != 200:
+                    return LLMResponse(
+                        content=(
+                            f"Azure OpenAI API Error {response.status_code}: "
+                            f"{response.text}"
+                        ),
+                        finish_reason="error",
+                    )
+                return self._parse_responses_response(response.json())
+        except Exception as e:
+            return LLMResponse(
+                content=f"Error calling Azure OpenAI: {repr(e)}",
+                finish_reason="error",
+            )
+
+    async def _chat_responses_streaming(
+        self,
+        deployment_name: str,
+        messages: list[dict[str, Any]],
+        on_token: Any,
+        tools: list[dict[str, Any]],
+        max_tokens: int,
+        reasoning_effort: str | None,
+        tool_choice: str | dict[str, Any] | None,
+    ) -> LLMResponse:
+        url = self._build_responses_url()
+        payload = self._prepare_responses_payload(
+            deployment_name,
+            messages,
+            tools,
+            max_tokens,
+            reasoning_effort,
+            tool_choice,
+            stream=True,
+        )
+        try:
+            async with httpx.AsyncClient(timeout=60.0, verify=True) as client:
+                async with client.stream(
+                    "POST",
+                    url,
+                    headers=self._build_headers(),
+                    json=payload,
+                ) as response:
+                    if response.status_code != 200:
+                        text = await response.aread()
+                        return LLMResponse(
+                            content=(
+                                f"Azure OpenAI API Error {response.status_code}: "
+                                f"{text.decode('utf-8', 'ignore')}"
+                            ),
+                            finish_reason="error",
+                        )
+                    return await self._consume_responses_sse(response, on_token)
+        except Exception as e:
+            return LLMResponse(
+                content=f"Error calling Azure OpenAI: {repr(e)}",
+                finish_reason="error",
+            )
+
     async def chat(
         self,
         messages: list[dict[str, Any]],
@@ -141,6 +300,15 @@ class AzureOpenAIThinker(Thinker):
         deployment_name = model or self.default_model
         if deployment_name.startswith("endpoint_") and "/" in deployment_name:
             deployment_name = deployment_name.split("/", 1)[1]
+        if self._uses_responses_api(deployment_name, tools):
+            return await self._chat_responses(
+                deployment_name,
+                messages,
+                tools,
+                max_tokens,
+                reasoning_effort,
+                tool_choice,
+            )
         url = self._build_chat_url(deployment_name)
         headers = self._build_headers()
         payload = self._prepare_request_payload(
@@ -185,6 +353,16 @@ class AzureOpenAIThinker(Thinker):
         deployment_name = model or self.default_model
         if deployment_name.startswith("endpoint_") and "/" in deployment_name:
             deployment_name = deployment_name.split("/", 1)[1]
+        if self._uses_responses_api(deployment_name, tools):
+            return await self._chat_responses_streaming(
+                deployment_name,
+                messages,
+                on_token,
+                tools,
+                max_tokens,
+                reasoning_effort,
+                tool_choice,
+            )
         url = self._build_chat_url(deployment_name)
         headers = self._build_headers()
         payload = self._prepare_request_payload(
@@ -268,6 +446,103 @@ class AzureOpenAIThinker(Thinker):
         except Exception as e:
             return LLMResponse(content=f"Error calling Azure OpenAI: {repr(e)}", finish_reason="error")
 
+    async def _consume_responses_sse(
+        self,
+        response: httpx.Response,
+        on_token: Any = None,
+    ) -> LLMResponse:
+        """Consume an Azure Responses stream without changing the Codex provider."""
+        content = ""
+        tool_calls: list[ToolCallRequest] = []
+        tool_call_buffers: dict[str, dict[str, Any]] = {}
+        error_messages: set[str] = set()
+        finish_reason = "stop"
+        usage: dict[str, int] = {}
+
+        async for event in _iter_sse(response):
+            event_type = event.get("type")
+            if event_type == "response.output_item.added":
+                item = event.get("item") or {}
+                if item.get("type") == "function_call":
+                    key = str(item.get("id") or item.get("call_id") or "")
+                    if key:
+                        tool_call_buffers[key] = {
+                            "id": str(item.get("id") or ""),
+                            "call_id": str(item.get("call_id") or ""),
+                            "name": str(item.get("name") or ""),
+                            "arguments": str(item.get("arguments") or ""),
+                        }
+            elif event_type == "response.output_text.delta":
+                delta = event.get("delta") or ""
+                content += delta
+                if on_token and delta:
+                    await on_token(delta)
+            elif event_type in {
+                "response.function_call_arguments.delta",
+                "response.function_call_arguments.done",
+            }:
+                key = str(event.get("item_id") or event.get("call_id") or "")
+                if key and key in tool_call_buffers:
+                    field = "arguments" if event_type.endswith(".done") else "delta"
+                    value = event.get(field) or ""
+                    if event_type.endswith(".done"):
+                        tool_call_buffers[key]["arguments"] = value
+                    else:
+                        tool_call_buffers[key]["arguments"] += value
+            elif event_type == "response.output_item.done":
+                item = event.get("item") or {}
+                if item.get("type") != "function_call":
+                    continue
+                key = str(item.get("id") or item.get("call_id") or "")
+                buffered = tool_call_buffers.get(key) or {}
+                call_id = str(item.get("call_id") or buffered.get("call_id") or "")
+                item_id = str(item.get("id") or buffered.get("id") or "")
+                raw_arguments = buffered.get("arguments") or item.get("arguments") or "{}"
+                try:
+                    arguments = json_repair.loads(raw_arguments)
+                except Exception:
+                    arguments = {"raw": raw_arguments}
+                tool_calls.append(
+                    ToolCallRequest(
+                        id=call_id or item_id,
+                        name=str(item.get("name") or buffered.get("name") or ""),
+                        arguments=(
+                            arguments if isinstance(arguments, dict) else {"raw": arguments}
+                        ),
+                    )
+                )
+            elif event_type in {
+                "response.completed",
+                "response.incomplete",
+                "response.failed",
+            }:
+                final_response = event.get("response") or {}
+                status = final_response.get("status") or event_type.removeprefix("response.")
+                finish_reason = _map_finish_reason(status)
+                usage = self._parse_responses_usage(final_response)
+                if event_type == "response.failed":
+                    error = final_response.get("error") or {}
+                    message = error.get("message") if isinstance(error, dict) else None
+                    message = str(message) if message else ""
+                    if message and message not in error_messages:
+                        content = f"{content}\n\n{message}" if content else message
+                        error_messages.add(message)
+            elif event_type == "error":
+                error = event.get("error") or event
+                message = error.get("message") if isinstance(error, dict) else None
+                message = str(message or "Azure OpenAI response failed")
+                if message not in error_messages:
+                    content = f"{content}\n\n{message}" if content else message
+                    error_messages.add(message)
+                finish_reason = "error"
+
+        return LLMResponse(
+            content=content or None,
+            tool_calls=tool_calls,
+            finish_reason=finish_reason,
+            usage=usage,
+        )
+
     def _parse_response(self, response: dict[str, Any]) -> LLMResponse:
         """Parse Azure OpenAI response into our standard format."""
         try:
@@ -314,6 +589,62 @@ class AzureOpenAIThinker(Thinker):
                 content=f"Error parsing Azure OpenAI response: {str(e)}",
                 finish_reason="error",
             )
+
+    def _parse_responses_response(self, response: dict[str, Any]) -> LLMResponse:
+        """Parse an Azure OpenAI Responses API result."""
+        content_parts: list[str] = []
+        tool_calls: list[ToolCallRequest] = []
+
+        for item in response.get("output", []) or []:
+            if item.get("type") == "message":
+                for block in item.get("content", []) or []:
+                    if block.get("type") == "output_text" and block.get("text"):
+                        content_parts.append(block["text"])
+                    elif block.get("type") == "refusal" and block.get("refusal"):
+                        content_parts.append(block["refusal"])
+            elif item.get("type") == "function_call":
+                call_id = str(item.get("call_id") or item.get("id") or "")
+                args = item.get("arguments") or "{}"
+                if isinstance(args, str):
+                    try:
+                        args = json_repair.loads(args)
+                    except Exception:
+                        args = {"raw": args}
+                tool_calls.append(
+                    ToolCallRequest(
+                        id=call_id,
+                        name=str(item.get("name") or ""),
+                        arguments=args if isinstance(args, dict) else {"raw": args},
+                    )
+                )
+
+        status = response.get("status")
+        if not content_parts and status != "completed":
+            error = response.get("error") or {}
+            incomplete_details = response.get("incomplete_details") or {}
+            message = error.get("message") if isinstance(error, dict) else None
+            reason = (
+                incomplete_details.get("reason")
+                if isinstance(incomplete_details, dict)
+                else None
+            )
+            if message or reason:
+                content_parts.append(str(message or reason))
+        return LLMResponse(
+            content="".join(content_parts) or None,
+            tool_calls=tool_calls,
+            finish_reason=_map_finish_reason(status),
+            usage=self._parse_responses_usage(response),
+        )
+
+    @staticmethod
+    def _parse_responses_usage(response: dict[str, Any]) -> dict[str, int]:
+        usage = response.get("usage") or {}
+        return {
+            "prompt_tokens": usage.get("input_tokens", 0),
+            "completion_tokens": usage.get("output_tokens", 0),
+            "total_tokens": usage.get("total_tokens", 0),
+        }
 
     def get_default_model(self) -> str:
         """Get the default model (also used as default deployment name)."""
