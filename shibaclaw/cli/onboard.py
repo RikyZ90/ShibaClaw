@@ -21,7 +21,7 @@ from .utils import safe_print, get_console
 
 _ONBOARD_PROVIDERS = [
     ("openrouter", "OpenRouter", "OPENROUTER_API_KEY", "google/gemma-4-31b-it:free", False, False),
-    ("anthropic", "Anthropic", "ANTHROPIC_API_KEY", "claude-opus-4-5", False, False),
+    ("anthropic", "Anthropic", "ANTHROPIC_API_KEY", "claude-opus-5-5", False, False),
     ("openai", "OpenAI", "OPENAI_API_KEY", "gpt-4o", False, False),
     ("gemini", "Gemini", "GEMINI_API_KEY", "gemini/gemini-3.6-flash", False, False),
     ("nvidia", "Nvidia", "NVIDIA_API_KEY", "meta/llama-3.1-70b-instruct", False, False),

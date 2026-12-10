@@ -4,6 +4,24 @@ from shibaclaw.cli.onboard import _ONBOARD_PROVIDERS
 from shibaclaw.thinkers.google_gemini_cli_provider import GoogleGeminiCLIThinker
 
 
+def test_anthropic_onboarding_default_is_not_a_retiring_claude_model():
+    default_model = next(
+        default_model
+        for name, _, _, default_model, _, _ in _ONBOARD_PROVIDERS
+        if name == "anthropic"
+    )
+
+    assert not default_model.startswith(
+        (
+            "claude-opus-4-5",
+            "claude-sonnet-4-5",
+            "claude-opus-4-1",
+            "claude-opus-4-2025",
+            "claude-3",
+        )
+    )
+
+
 def test_gemini_onboarding_defaults_are_not_shut_down_models():
     rows = {
         name: default_model
