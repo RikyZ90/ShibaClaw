@@ -8,6 +8,184 @@ from openai import AsyncOpenAI
 from shibaclaw.thinkers.openai_provider import OpenAIThinker, _merge_reasoning_details
 
 
+class _FakeCompletions:
+    def __init__(self):
+        self.calls = []
+
+    async def create(self, **kwargs):
+        self.calls.append(kwargs)
+        if kwargs.get("stream"):
+            return _FakeStream()
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content="ok", tool_calls=None),
+                    finish_reason="stop",
+                )
+            ],
+            usage=None,
+        )
+
+
+class _FakeStream:
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        raise StopAsyncIteration
+
+
+def _capture_chat_kwargs(
+    model,
+    *,
+    streaming,
+    provider_name="openai",
+    base_url="https://example.com/v1",
+    gateway=None,
+    reasoning_effort=None,
+):
+    completions = _FakeCompletions()
+    thinker = object.__new__(OpenAIThinker)
+    thinker._provider_name = provider_name
+    thinker.default_model = model
+    thinker._gateway = gateway
+    thinker._client = SimpleNamespace(
+        base_url=httpx.URL(base_url),
+        chat=SimpleNamespace(completions=completions),
+    )
+
+    method = thinker.chat_streaming if streaming else thinker.chat
+    asyncio.run(
+        method(
+            [{"role": "user", "content": "hi"}],
+            reasoning_effort=reasoning_effort,
+        )
+    )
+    return completions.calls[0]
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize(
+    ("model", "provider_name", "base_url", "gateway", "uses_reasoning_params"),
+    [
+        ("gpt-6.2-sol", "openai", "https://example.com/v1", None, False),
+        ("gpt-6-luna", "custom", "https://api.openai.com/v1", None, True),
+        ("o1", "openai", "https://api.openai.com/v1", None, True),
+        ("o3", "custom", "https://eu.api.openai.com/v1", None, True),
+        ("gpt-5-mini", "openai", "https://api.openai.com/v1", None, True),
+        ("gpt-4o", "openai", "https://api.openai.com/v1", None, False),
+        ("gpt-5-chat-latest", "openai", "https://api.openai.com/v1", None, False),
+        ("gpt-6.2-sol", "openai", "http://localhost:8000/v1", None, False),
+        (
+            "openai/gpt-6.2-sol",
+            "openrouter",
+            "https://openrouter.ai/api/v1",
+            SimpleNamespace(is_gateway=True, strip_model_prefix=False),
+            False,
+        ),
+        (
+            "gpt-6.2-sol",
+            "openai",
+            "https://api.openai.com/v1",
+            SimpleNamespace(is_gateway=True, strip_model_prefix=False),
+            False,
+        ),
+    ],
+)
+def test_chat_uses_direct_openai_reasoning_parameters(
+    streaming,
+    model,
+    provider_name,
+    base_url,
+    gateway,
+    uses_reasoning_params,
+):
+    kwargs = _capture_chat_kwargs(
+        model,
+        streaming=streaming,
+        provider_name=provider_name,
+        base_url=base_url,
+        gateway=gateway,
+    )
+
+    if uses_reasoning_params:
+        assert kwargs["max_completion_tokens"] == 4096
+        assert "max_tokens" not in kwargs
+        assert "temperature" not in kwargs
+    else:
+        assert kwargs["max_tokens"] == 4096
+        assert kwargs["temperature"] == 0.7
+        assert "max_completion_tokens" not in kwargs
+
+
+def test_openai_provider_explicit_base_url_uses_reasoning_parameters():
+    thinker = OpenAIThinker(
+        api_key="test-key",
+        provider_name="openai",
+        api_base="https://api.openai.com/v1",
+        default_model="gpt-6.2-sol",
+    )
+    try:
+        assert thinker._client.base_url.host == "api.openai.com"
+        assert thinker._uses_openai_reasoning_params("gpt-6.2-sol") is True
+    finally:
+        asyncio.run(thinker._client.close())
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_openai_reasoning_parameters_omit_temperature_for_none_effort(streaming):
+    kwargs = _capture_chat_kwargs(
+        "gpt-6.2-sol",
+        streaming=streaming,
+        base_url="https://api.openai.com/v1",
+        reasoning_effort="none",
+    )
+
+    assert kwargs["reasoning_effort"] == "none"
+    assert "temperature" not in kwargs
+
+
+@pytest.mark.parametrize(
+    ("model", "provider_name", "base_url", "gateway", "expected"),
+    [
+        ("openai/gpt-6.2-sol", "openai", "https://api.openai.com/v1", None, True),
+        ("GPT-6.2-SOL", "custom", "https://api.openai.com/v1", None, True),
+        ("o1", "openai", "https://api.openai.com/v1", None, True),
+        ("gpt-5-mini", "openai", "https://api.openai.com/v1", None, True),
+        (
+            "o4-mini-deep-research",
+            "openai",
+            "https://us.api.openai.com/v1",
+            SimpleNamespace(is_gateway=False),
+            True,
+        ),
+        ("o3", "custom", "https://eu.api.openai.com/v1", None, True),
+        ("o3", "openai", "http://localhost:8000/v1", None, False),
+        ("o1", "custom", "https://api.openai.com.evil.example/v1", None, False),
+        (
+            "gpt-6.2-sol",
+            "openai",
+            "https://api.openai.com/v1",
+            SimpleNamespace(is_gateway=True),
+            False,
+        ),
+    ],
+)
+def test_openai_reasoning_parameter_detection(
+    model,
+    provider_name,
+    base_url,
+    gateway,
+    expected,
+):
+    thinker = object.__new__(OpenAIThinker)
+    thinker._provider_name = provider_name
+    thinker._gateway = gateway
+    thinker._client = SimpleNamespace(base_url=httpx.URL(base_url))
+
+    assert thinker._uses_openai_reasoning_params(model) is expected
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("base_url", "uses_gemini_catalog"),

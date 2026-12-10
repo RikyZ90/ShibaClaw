@@ -217,6 +217,24 @@ class OpenAIThinker(Thinker):
                     kwargs.update(overrides)
                     return
 
+    def _uses_openai_reasoning_params(self, model: str) -> bool:
+        """Return whether direct OpenAI reasoning parameters are required."""
+        if self._gateway and self._gateway.is_gateway:
+            return False
+
+        base_url = getattr(self._client, "base_url", None)
+        host = getattr(base_url, "host", None)
+        is_openai = host == "api.openai.com" or bool(host and host.endswith(".api.openai.com"))
+        if not is_openai:
+            return False
+
+        model_name = model.lower()
+        if model_name.startswith("openai/"):
+            model_name = model_name.split("/", 1)[1]
+        return "-chat" not in model_name and model_name.startswith(
+            ("o1", "o3", "o4", "gpt-5", "gpt-6")
+        )
+
     async def _catalog_rows(self) -> list[Any]:
         client = self._client
         base_url = getattr(client, "base_url", None)
@@ -333,9 +351,12 @@ class OpenAIThinker(Thinker):
         kwargs: dict[str, Any] = {
             "model": resolved_model,
             "messages": sanitized_messages,
-            "max_tokens": max(1, max_tokens),
-            "temperature": temperature,
         }
+        if self._uses_openai_reasoning_params(resolved_model):
+            kwargs["max_completion_tokens"] = max(1, max_tokens)
+        else:
+            kwargs["max_tokens"] = max(1, max_tokens)
+            kwargs["temperature"] = temperature
 
         self._apply_model_overrides(original_model, kwargs)
 
@@ -435,10 +456,13 @@ class OpenAIThinker(Thinker):
         kwargs: dict[str, Any] = {
             "model": resolved_model,
             "messages": sanitized_messages,
-            "max_tokens": max(1, max_tokens),
-            "temperature": temperature,
             "stream": True,
         }
+        if self._uses_openai_reasoning_params(resolved_model):
+            kwargs["max_completion_tokens"] = max(1, max_tokens)
+        else:
+            kwargs["max_tokens"] = max(1, max_tokens)
+            kwargs["temperature"] = temperature
 
         self._apply_model_overrides(original_model, kwargs)
 
