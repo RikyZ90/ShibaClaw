@@ -9,6 +9,8 @@ Every entry writes out all fields so you can copy-paste as a template.
 """
 
 from __future__ import annotations
+
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -538,6 +540,12 @@ def get_model_reasoning_efforts(model_id: str) -> list[str]:
         or "o3-" in base_name
         or "-o4" in base_name
         or "o4-" in base_name
+    ):
+        return ["low", "medium", "high"]
+
+    # 1b. GPT-5/GPT-6 names, excluding whole chat, image, pro, and search segments
+    if re.search(r"(?:^|-)gpt-[56](?:[.-]|$)", base_name) and not re.search(
+        r"-(?:chat|pro|search|image)(?:-|\d|$)", base_name
     ):
         return ["low", "medium", "high"]
 
