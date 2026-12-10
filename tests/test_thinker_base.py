@@ -55,6 +55,23 @@ def test_get_model_reasoning_efforts():
     assert get_model_reasoning_efforts("azure/my-o1-deploy") == ["low", "medium", "high"]
     assert get_model_reasoning_efforts("azure/o3-mini-test") == ["low", "medium", "high"]
 
+    # OpenAI GPT-5/GPT-6
+    for model_id in (
+        "gpt-6.2-sol",
+        "openai/gpt-6.1-terra",
+        "gpt-6-luna",
+        "gpt-5",
+        "gpt-5-mini",
+        "gpt-5.6-sol",
+        "gpt-5-prod",
+        "gpt-6.2-sol-proxy",
+        "gpt-5-chatbot",
+        "openrouter/openai/gpt-6.2-sol",
+        "azure/gpt-6.2-sol",
+        "azure/my-gpt-5-deploy",
+    ):
+        assert get_model_reasoning_efforts(model_id) == ["low", "medium", "high"]
+
     # Anthropic
     assert get_model_reasoning_efforts("anthropic/claude-3.7-sonnet") == ["low", "medium", "high"]
     assert get_model_reasoning_efforts("claude-3-7-sonnet-20250219") == ["low", "medium", "high"]
@@ -92,6 +109,15 @@ def test_get_model_reasoning_efforts():
     assert get_model_reasoning_efforts("smallthinker") == ["low", "medium", "high"]
 
     # Non-reasoning models return []
+    assert get_model_reasoning_efforts("gpt-5-chat-latest") == []
+    assert get_model_reasoning_efforts("gpt-5.1-chat-latest") == []
+    assert get_model_reasoning_efforts("gpt-5-image") == []
+    assert get_model_reasoning_efforts("gpt-5.4-image-2") == []
+    assert get_model_reasoning_efforts("gpt-5-pro") == []
+    assert get_model_reasoning_efforts("openai/gpt-5.5-pro") == []
+    assert get_model_reasoning_efforts("gpt-5-search-api") == []
+    assert get_model_reasoning_efforts("gpt-50") == []
+    assert get_model_reasoning_efforts("gpt-4.1") == []
     assert get_model_reasoning_efforts("gpt-4o") == []
     assert get_model_reasoning_efforts("claude-3-5-sonnet") == []
     assert get_model_reasoning_efforts("gemini-1.5-pro") == []

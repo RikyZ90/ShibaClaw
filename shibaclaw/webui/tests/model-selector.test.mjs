@@ -64,6 +64,17 @@ async function chatDefaultFixture() {
     return { ...f, search, list, menu, display, button, open, defaultItem };
 }
 
+test('reasoning fallback recognizes embedded GPT-5/GPT-6 names and excludes whole variant segments', () => {
+    const f = fixture();
+    assert.equal(f.context.checkModelSupportsReasoning('gpt-6.2-sol'), true);
+    assert.equal(f.context.checkModelSupportsReasoning('azure/my-gpt-5-deploy'), true);
+    assert.equal(f.context.checkModelSupportsReasoning('gpt-5-chatbot'), true);
+    assert.equal(f.context.checkModelSupportsReasoning('gpt-5-chat-latest'), false);
+    assert.equal(f.context.checkModelSupportsReasoning('gpt-5.4-image-2'), false);
+    assert.equal(f.context.checkModelSupportsReasoning('openai/gpt-5.5-pro'), false);
+    assert.equal(f.context.checkModelSupportsReasoning('gpt-5-search-api'), false);
+});
+
 test('manual models preserve org/model and offer a choice for each active source without catalogs', async () => {
     const f = fixture({ models: [], providers: sources });
     await f.context.ensureAvailableModels();

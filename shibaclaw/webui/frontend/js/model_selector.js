@@ -335,6 +335,10 @@ function checkModelSupportsReasoning(modelId) {
     if (base.startsWith("o1") || base.startsWith("o3") || base.startsWith("o4") || base.includes("-o1") || base.includes("o1-") || base.includes("-o3") || base.includes("o3-") || base.includes("-o4") || base.includes("o4-")) {
         return true;
     }
+    // 1b. GPT-5/GPT-6 names, excluding whole chat, image, pro, and search segments
+    if (/(?:^|-)gpt-[56](?:[.-]|$)/.test(base) && !/-(?:chat|pro|search|image)(?:-|\d|$)/.test(base)) {
+        return true;
+    }
     // 2. Anthropic Claude 3.7+
     if (base.includes("claude-3-7") || base.includes("claude-3.7") || base.includes("claude-4")) {
         return true;
