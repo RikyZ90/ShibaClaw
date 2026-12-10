@@ -16,7 +16,7 @@
     "ws": "^8.23.0"
   },
   "overrides": {
-    "protobufjs": "^7.6.5",
+    "protobufjs": "^7.6.6",
     "sharp": "^0.35.4",
     "music-metadata": "^11.16.1"
   },
