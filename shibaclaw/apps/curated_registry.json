@@ -77,6 +77,35 @@
       }
     },
     {
+      "id": "floo",
+      "name": "Floo",
+      "description": "Build and run production web apps with your agent: hosting, Postgres, auth, scheduled jobs and storage.",
+      "icon": "rocket_launch",
+      "category": "development",
+      "source": "curated",
+      "runtime_type": "mcp_remote",
+      "trust_level": "verified",
+      "version": "1.0.0",
+      "capabilities": ["App hosting", "Postgres", "Scheduled jobs", "File storage"],
+      "auth": {
+        "type": "api_key",
+        "fields": [
+          {
+            "key": "api_key",
+            "label": "Floo API Key",
+            "type": "password",
+            "required": true,
+            "placeholder": "••••••••••••••••••••••••••••••••",
+            "help_text": "Your Floo API key (FLOO_KEY) from getfloo.com"
+          }
+        ]
+      },
+      "mcp_config": {
+        "type": "streamableHttp",
+        "url": "https://api.getfloo.com/mcp"
+      }
+    },
+    {
       "id": "notion",
       "name": "Notion",
       "description": "Read, write, and search pages and databases in Notion.",
