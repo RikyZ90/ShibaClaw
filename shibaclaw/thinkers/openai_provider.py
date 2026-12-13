@@ -128,6 +128,9 @@ class OpenAIThinker(Thinker):
             spec = self._gateway
 
         resolved_base = api_base or (spec.default_api_base if spec else None)
+        if not resolved_base and spec and spec.name == "openai":
+            # No configured or registry URL: let the SDK use OPENAI_BASE_URL or api.openai.com.
+            resolved_base = None
 
         # Stable session affinity for custom backends
         default_headers = {
@@ -140,14 +143,14 @@ class OpenAIThinker(Thinker):
             default_headers.setdefault("HTTP-Referer", "https://github.com/RikyZ90/ShibaClaw")
             default_headers.setdefault("X-Title", "ShibaClaw")
 
-        logger.debug(
-            f"OpenAIThinker init: api_key={'SET' if api_key else 'UNSET'} resolved_key={'SET' if resolved_key else 'UNSET'} base_url={resolved_base}"
-        )
-
         self._client = AsyncOpenAI(
             api_key=resolved_key or "no-key",
             base_url=resolved_base,
             default_headers=default_headers,
+        )
+
+        logger.debug(
+            f"OpenAIThinker init: api_key={'SET' if api_key else 'UNSET'} resolved_key={'SET' if resolved_key else 'UNSET'} base_url={str(self._client.base_url)}"
         )
 
     def _resolve_api_key(
