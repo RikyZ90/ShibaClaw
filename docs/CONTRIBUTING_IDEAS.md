@@ -31,7 +31,7 @@ The issue chooser includes bug, feature, integration and documentation templates
 
 ## README translation sync
 
-The 2026-10-24 presentation update changes the English README. Broken navigation links in six translations were corrected to target their existing localized headings; their prose and installation examples remain intact. All seven translations need human-reviewed content synchronization:
+The 2026-10-24 presentation update changes the English README. Broken navigation links in six translations were corrected to target their existing localized headings; their prose and installation examples remain intact. Six translations still need content synchronization; Italian is synchronized pending fluent-speaker review:
 
 | README | Status |
 |---|---|
@@ -41,7 +41,7 @@ The 2026-10-24 presentation update changes the English README. Broken navigation
 | [日本語](../README.ja.md) | Synchronization pending |
 | [Deutsch](../README.de.md) | Synchronization pending |
 | [Français](../README.fr.md) | Synchronization pending |
-| [Italiano](../README.it.md) | Synchronization pending |
+| [Italiano](../README.it.md) | Synchronized with English 07c5a26; fluent-speaker review pending |
 
 For each language:
 
@@ -52,4 +52,4 @@ For each language:
 5. Separate Markdown memory from optional FAISS RAG; describe actual scheduled/heartbeat jobs and `automation.json` persistence. Explain that the WebUI delegates to a gateway, started automatically with `--with-gateway`. Keep security defenses bounded rather than promising immunity to prompt injection, and avoid unverified TTS model/language counts.
 6. Verify local links and rendered Markdown, then ask a fluent speaker to review the prose. Record the English revision synchronized in the PR.
 
-The English files are the reference for this update. Existing translations may describe older behavior until synchronized; no automatic translation was substituted for review.
+The English files are the reference for this update. Existing translations may describe older behavior until synchronized; the Italian synchronization still awaits fluent-speaker review, and no automatic translation was substituted for review.
