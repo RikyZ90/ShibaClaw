@@ -33,13 +33,58 @@ def _accepts_sampling_params(model: str) -> bool:
     return version < (4, 7)
 
 
-def _apply_thinking_kwargs(model: str, reasoning_effort: str | None, kwargs: dict[str, Any]) -> None:
+def _thinking_mode(model: str) -> str | None:
+    """Return the supported thinking mode for an Anthropic model ID."""
+    normalized = model.lower()
+    match = _CLAUDE_SAMPLING_RULE_RE.search(normalized)
+    if match is not None:
+        if match.group(1) is None:
+            return "adaptive"
+        version = (int(match.group(1)), int(match.group(2) or 0))
+        if version >= (4, 6):
+            return "adaptive"
+        if version >= (4, 0):
+            return "budget"
+
+    if any(marker in normalized for marker in ("claude-3-7", "claude-3.7", "claude-4")):
+        return "budget"
+    return None
+
+
+def _apply_thinking_kwargs(
+    model: str, reasoning_effort: str | None, kwargs: dict[str, Any]
+) -> None:
     """Configure extended thinking parameters for Claude 3.7+ models."""
-    if reasoning_effort and ("claude-3-7" in model or "claude-3.7" in model or "claude-4" in model):
-        budget_map = {"low": 2048, "medium": 4096, "high": 16384}
-        budget = budget_map.get(str(reasoning_effort).lower(), 4096)
+    if not reasoning_effort:
+        return
+
+    effort = str(reasoning_effort).lower()
+    if effort in {"none", "off", "disabled"}:
+        return
+
+    mode = _thinking_mode(model)
+    if mode == "budget":
+        budget_map = {
+            "low": 2048,
+            "medium": 4096,
+            "high": 16384,
+            "xhigh": 16384,
+            "max": 16384,
+        }
+        budget = budget_map.get(effort, 4096)
         kwargs["thinking"] = {"type": "enabled", "budget_tokens": budget}
         kwargs["max_tokens"] = max(kwargs.get("max_tokens", 4096), budget + 4096)
+    elif mode == "adaptive":
+        if effort not in {"low", "medium", "high", "xhigh", "max"}:
+            effort = "medium"
+        elif effort == "xhigh" and _accepts_sampling_params(model):
+            # xhigh starts with Claude 4.7, the same cut-off as the sampling rule.
+            effort = "high"
+        kwargs["thinking"] = {"type": "adaptive"}
+        kwargs["output_config"] = {"effort": effort}
+        kwargs["max_tokens"] = max(kwargs.get("max_tokens", 4096), 16000)
+
+    if mode is not None:
         kwargs.pop("temperature", None)
 
 
@@ -148,6 +193,19 @@ class AnthropicThinker(Thinker):
 
             elif role == "assistant":
                 new_content = []
+                for blk in msg.get("thinking_blocks") or []:
+                    if blk.get("type") == "thinking" and blk.get("signature"):
+                        new_content.append(
+                            {
+                                "type": "thinking",
+                                "thinking": blk.get("text", ""),
+                                "signature": blk["signature"],
+                            }
+                        )
+                    elif blk.get("type") == "redacted_thinking":
+                        new_content.append(
+                            {"type": "redacted_thinking", "data": blk.get("data", "")}
+                        )
                 if isinstance(content, str) and content:
                     new_content.append({"type": "text", "text": content})
 
@@ -272,7 +330,17 @@ class AnthropicThinker(Thinker):
             elif blk.type == "tool_use":
                 tool_calls.append(ToolCallRequest(id=blk.id, name=blk.name, arguments=blk.input))
             elif blk.type == "thinking":
-                thinking_blocks.append({"type": "thinking", "text": blk.thinking})
+                thinking_blocks.append(
+                    {
+                        "type": "thinking",
+                        "text": getattr(blk, "thinking", ""),
+                        "signature": getattr(blk, "signature", None),
+                    }
+                )
+            elif blk.type == "redacted_thinking":
+                thinking_blocks.append(
+                    {"type": "redacted_thinking", "data": getattr(blk, "data", "")}
+                )
 
         u = getattr(response, "usage", None)
         usage_data = {}
@@ -364,7 +432,17 @@ class AnthropicThinker(Thinker):
                             )
                         )
                     elif blk.type == "thinking":
-                        thinking_blocks.append({"type": "thinking", "text": blk.thinking})
+                        thinking_blocks.append(
+                            {
+                                "type": "thinking",
+                                "text": getattr(blk, "thinking", ""),
+                                "signature": getattr(blk, "signature", None),
+                            }
+                        )
+                    elif blk.type == "redacted_thinking":
+                        thinking_blocks.append(
+                            {"type": "redacted_thinking", "data": getattr(blk, "data", "")}
+                        )
 
                 u = getattr(final, "usage", None)
                 if u:

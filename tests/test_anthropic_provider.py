@@ -127,3 +127,215 @@ def test_accepts_sampling_params(model, expected):
     helper = getattr(anthropic_provider, "_accepts_sampling_params")
 
     assert helper(model) is expected
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "claude-sonnet-4-5",
+        "claude-opus-4-1",
+        "claude-sonnet-4-20250514",
+        "claude-haiku-4-5",
+        "claude-3-7-sonnet-20250219",
+        "claude-3.7-sonnet-20250219",
+        "claude-4",
+        "anthropic/claude-sonnet-4-5",
+    ],
+)
+def test_apply_thinking_kwargs_uses_budget_for_earlier_models(model):
+    kwargs = {"max_tokens": 4096, "temperature": 0.2}
+
+    anthropic_provider._apply_thinking_kwargs(model, "high", kwargs)
+
+    assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": 16384}
+    assert kwargs["max_tokens"] == 20480
+    assert "output_config" not in kwargs
+    assert "temperature" not in kwargs
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "claude-opus-4-6",
+        "claude-opus-4-7",
+        "claude-opus-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "claude-haiku-5-5",
+        "claude-fable-5-2",
+    ],
+)
+def test_apply_thinking_kwargs_uses_adaptive_for_newer_models(model):
+    kwargs = {"max_tokens": 4096, "temperature": 0.2}
+
+    anthropic_provider._apply_thinking_kwargs(model, "xhigh", kwargs)
+
+    assert kwargs["thinking"] == {"type": "adaptive"}
+    expected_effort = "high" if model == "claude-opus-4-6" else "xhigh"
+    assert kwargs["output_config"] == {"effort": expected_effort}
+    assert kwargs["max_tokens"] == 16000
+    assert "temperature" not in kwargs
+
+
+def test_apply_thinking_kwargs_ignores_unsupported_model():
+    kwargs = {"max_tokens": 4096, "temperature": 0.2}
+
+    anthropic_provider._apply_thinking_kwargs("claude-3-5-haiku-20241022", "high", kwargs)
+
+    assert kwargs == {"max_tokens": 4096, "temperature": 0.2}
+
+
+def test_apply_thinking_kwargs_defaults_invalid_adaptive_effort_to_medium():
+    kwargs = {"max_tokens": 4096, "temperature": 0.2}
+
+    anthropic_provider._apply_thinking_kwargs("claude-opus-4-6", "invalid", kwargs)
+
+    assert kwargs["thinking"] == {"type": "adaptive"}
+    assert kwargs["output_config"] == {"effort": "medium"}
+
+
+@pytest.mark.parametrize("effort", ["xhigh", "max"])
+def test_apply_thinking_kwargs_maps_top_efforts_to_high_budget(effort):
+    kwargs = {"max_tokens": 4096, "temperature": 0.2}
+
+    anthropic_provider._apply_thinking_kwargs("claude-4", effort, kwargs)
+
+    assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": 16384}
+    assert kwargs["max_tokens"] == 20480
+
+
+@pytest.mark.parametrize("effort", ["none", "OFF", "Disabled"])
+def test_apply_thinking_kwargs_ignores_disabled_efforts(effort):
+    kwargs = {"max_tokens": 4096, "temperature": 0.2}
+
+    anthropic_provider._apply_thinking_kwargs("claude-4", effort, kwargs)
+
+    assert kwargs == {"max_tokens": 4096, "temperature": 0.2}
+
+
+def test_parse_response_preserves_thinking_signature_and_redacted_data(monkeypatch):
+    thinker = _thinker(monkeypatch)
+    response = SimpleNamespace(
+        content=[
+            SimpleNamespace(type="thinking", thinking="analysis", signature="signed"),
+            SimpleNamespace(type="redacted_thinking", data="opaque"),
+            SimpleNamespace(type="thinking", thinking="unsigned"),
+            SimpleNamespace(type="redacted_thinking"),
+        ],
+        stop_reason="tool_use",
+        usage=None,
+    )
+
+    parsed = thinker._parse_response(response)
+
+    assert parsed.thinking_blocks == [
+        {"type": "thinking", "text": "analysis", "signature": "signed"},
+        {"type": "redacted_thinking", "data": "opaque"},
+        {"type": "thinking", "text": "unsigned", "signature": None},
+        {"type": "redacted_thinking", "data": ""},
+    ]
+
+
+def test_convert_messages_replays_signed_thinking_before_assistant_content(monkeypatch):
+    thinker = _thinker(monkeypatch)
+    messages = [
+        {
+            "role": "assistant",
+            "content": "Result",
+            "thinking_blocks": [
+                {"type": "thinking", "text": "signed thought", "signature": "sig"},
+                {"type": "thinking", "text": "unsigned thought"},
+                {"type": "redacted_thinking", "data": "opaque"},
+            ],
+            "tool_calls": [
+                {"id": "tool-1", "function": {"name": "lookup", "arguments": {"q": "x"}}}
+            ],
+        }
+    ]
+
+    _, converted = thinker._convert_messages(messages)
+
+    assert converted == [
+        {
+            "role": "assistant",
+            "content": [
+                {"type": "thinking", "thinking": "signed thought", "signature": "sig"},
+                {"type": "redacted_thinking", "data": "opaque"},
+                {"type": "text", "text": "Result"},
+                {
+                    "type": "tool_use",
+                    "id": "tool-1",
+                    "name": "lookup",
+                    "input": {"q": "x"},
+                },
+            ],
+        }
+    ]
+
+
+def test_convert_messages_without_thinking_blocks_is_unchanged(monkeypatch):
+    thinker = _thinker(monkeypatch)
+
+    _, converted = thinker._convert_messages([{"role": "assistant", "content": "Result"}])
+
+    assert converted == [{"role": "assistant", "content": [{"type": "text", "text": "Result"}]}]
+
+
+@pytest.mark.asyncio
+async def test_chat_sends_adaptive_thinking_kwargs(monkeypatch):
+    thinker = _thinker(monkeypatch)
+
+    await thinker.chat(
+        [{"role": "user", "content": "Hello"}],
+        model="claude-opus-4-6",
+        temperature=0.2,
+        reasoning_effort="high",
+    )
+
+    kwargs = thinker._client.messages.create.await_args.kwargs
+    assert kwargs["thinking"] == {"type": "adaptive"}
+    assert kwargs["output_config"] == {"effort": "high"}
+    assert kwargs["max_tokens"] == 16000
+    assert "temperature" not in kwargs
+
+
+@pytest.mark.asyncio
+async def test_chat_streaming_sends_adaptive_thinking_kwargs(monkeypatch):
+    thinker = _thinker(monkeypatch)
+    stream = _FakeStream()
+    thinker._client.messages.stream = Mock(return_value=stream)
+
+    await thinker.chat_streaming(
+        [{"role": "user", "content": "Hello"}],
+        model="claude-sonnet-5-5",
+        temperature=0.2,
+        reasoning_effort="max",
+    )
+
+    kwargs = thinker._client.messages.stream.call_args.kwargs
+    assert kwargs["thinking"] == {"type": "adaptive"}
+    assert kwargs["output_config"] == {"effort": "max"}
+    assert kwargs["max_tokens"] == 16000
+    assert "temperature" not in kwargs
+
+
+@pytest.mark.asyncio
+async def test_chat_streaming_preserves_thinking_signature_and_redacted_data(monkeypatch):
+    thinker = _thinker(monkeypatch)
+    final = SimpleNamespace(
+        content=[
+            SimpleNamespace(type="thinking", thinking="analysis", signature="signed"),
+            SimpleNamespace(type="redacted_thinking", data="opaque"),
+        ],
+        stop_reason="tool_use",
+        usage=None,
+    )
+    stream = _FakeStream()
+    stream.get_final_message = AsyncMock(return_value=final)
+    thinker._client.messages.stream = Mock(return_value=stream)
+
+    response = await thinker.chat_streaming([{"role": "user", "content": "Hello"}])
+
+    assert response.thinking_blocks == [
+        {"type": "thinking", "text": "analysis", "signature": "signed"},
+        {"type": "redacted_thinking", "data": "opaque"},
+    ]
