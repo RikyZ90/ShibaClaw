@@ -105,6 +105,9 @@ mochat = [
 windows-native = [
     "pythonnet>=3.0,<4.0",
 ]
+webrouter = [
+    "webrouter>=0.18,<0.19",
+]
 server = [
     "shibaclaw[audit]",
 ]
