@@ -148,9 +148,12 @@ class OpenAIThinker(Thinker):
             base_url=resolved_base,
             default_headers=default_headers,
         )
+        base_url_origin = self._client.base_url.copy_with(
+            username=None, password=None, path="", query=None, fragment=None
+        )
 
         logger.debug(
-            f"OpenAIThinker init: api_key={'SET' if api_key else 'UNSET'} resolved_key={'SET' if resolved_key else 'UNSET'} base_url={str(self._client.base_url)}"
+            f"OpenAIThinker init: api_key={'SET' if api_key else 'UNSET'} resolved_key={'SET' if resolved_key else 'UNSET'} base_url={base_url_origin}"
         )
 
     def _resolve_api_key(

@@ -146,6 +146,31 @@ def test_openai_provider_honors_sdk_base_url_environment(monkeypatch):
         asyncio.run(thinker._client.close())
 
 
+def test_openai_provider_debug_log_excludes_base_url_credentials(monkeypatch):
+    messages = []
+    monkeypatch.setattr("shibaclaw.thinkers.openai_provider.logger.debug", messages.append)
+    monkeypatch.setenv(
+        "OPENAI_BASE_URL",
+        "https://synthetic-user:synthetic-password@openai-proxy.example/v1"
+        "?token=synthetic-token",
+    )
+
+    thinker = OpenAIThinker(
+        api_key="test-key",
+        provider_name="openai",
+        api_base=None,
+        default_model="gpt-6.2-sol",
+    )
+    try:
+        message = messages[-1]
+        assert "openai-proxy.example" in message
+        assert "synthetic-user" not in message
+        assert "synthetic-password" not in message
+        assert "synthetic-token" not in message
+    finally:
+        asyncio.run(thinker._client.close())
+
+
 def test_openai_provider_explicit_base_url_uses_reasoning_parameters(monkeypatch):
     monkeypatch.setenv("OPENAI_BASE_URL", "https://ignored.example/v1")
     thinker = OpenAIThinker(
