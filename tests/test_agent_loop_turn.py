@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -10,6 +12,7 @@ import pytest
 from shibaclaw.agent.loop import ShibaBrain
 from shibaclaw.bus.events import InboundMessage
 from shibaclaw.config.schema import ExecToolConfig, WebSearchConfig
+from shibaclaw.thinkers.anthropic_provider import AnthropicThinker
 from shibaclaw.thinkers.base import LLMResponse, ToolCallRequest
 
 
@@ -27,6 +30,89 @@ def _brain(tmp_path: Path, provider: MagicMock | None = None) -> ShibaBrain:
     brain.mcp.close = AsyncMock()
     brain.memory_consolidator.maybe_consolidate_by_tokens = AsyncMock()
     return brain
+
+
+class _FakeAnthropicProvider(AnthropicThinker):
+    """Capture Anthropic-shaped requests without making an SDK call."""
+
+    def __init__(self, responses: list[object]):
+        self.responses = responses
+        self.requests: list[dict] = []
+
+    def get_default_model(self) -> str:
+        return "claude-test"
+
+    async def chat_with_retry_streaming(self, messages, **kwargs):
+        system, converted = self._convert_messages(messages)
+        self.requests.append({"system": system, "messages": deepcopy(converted)})
+        response = self.responses.pop(0)
+        if isinstance(response, LLMResponse):
+            return response
+        return self._parse_response(response)
+
+
+@pytest.mark.asyncio
+async def test_anthropic_tool_round_trip_preserves_signed_prefix_and_block_order(tmp_path: Path):
+    ordered_blocks = [
+        {"type": "thinking", "thinking": "plan", "signature": "sig-1"},
+        {"type": "tool_use", "id": "call_1", "name": "web_search", "input": {"query": "a"}},
+        {"type": "thinking", "thinking": "refine", "signature": "sig-2"},
+        {"type": "tool_use", "id": "call_2", "name": "web_fetch", "input": {"url": "b"}},
+    ]
+    tool_response = SimpleNamespace(
+        content=[
+            SimpleNamespace(type="thinking", thinking="plan", signature="sig-1"),
+            SimpleNamespace(
+                type="tool_use", id="call_1", name="web_search", input={"query": "a"}
+            ),
+            SimpleNamespace(type="thinking", thinking="refine", signature="sig-2"),
+            SimpleNamespace(
+                type="tool_use", id="call_2", name="web_fetch", input={"url": "b"}
+            ),
+        ],
+        stop_reason="tool_use",
+        usage=None,
+    )
+    provider = _FakeAnthropicProvider(
+        [tool_response, LLMResponse(content="done", finish_reason="end_turn")]
+    )
+    brain = _brain(tmp_path, provider=provider)
+    brain.tools.execute = AsyncMock(side_effect=["result a", "result b"])
+    brain.tools.get_definitions = MagicMock(
+        return_value=[
+            {"type": "function", "function": {"name": "web_search"}},
+            {"type": "function", "function": {"name": "web_fetch"}},
+        ]
+    )
+    brain.context.build_static_prompt = MagicMock(return_value="STATIC")
+    brain.context.build_runtime_block = MagicMock(
+        side_effect=lambda **kwargs: f"LIVE iteration={kwargs['iteration']}"
+    )
+    brain._resolve_provider_for_model = MagicMock(return_value=provider)
+
+    content, _, history = await brain._run_agent_loop(
+        [{"role": "system", "content": "placeholder"}, {"role": "user", "content": "go"}],
+        channel="cli",
+        chat_id="direct",
+        model="claude-test",
+        metadata={"is_allowlisted": True},
+    )
+
+    assert content == "done"
+    assert len(provider.requests) == 2
+    first, second = provider.requests
+    assert second["system"] == first["system"]
+    expected_prefix = first["messages"] + [{"role": "assistant", "content": ordered_blocks}]
+    assert second["messages"][: len(expected_prefix)] == expected_prefix
+    replayed_results = second["messages"][len(expected_prefix) :]
+    assert [message["content"][0]["tool_use_id"] for message in replayed_results] == [
+        "call_1",
+        "call_2",
+    ]
+    assert "result a" in replayed_results[0]["content"][0]["content"]
+    assert "result b" in replayed_results[1]["content"][0]["content"]
+    stored_tool_turn = next(message for message in history if message.get("tool_calls"))
+    assert stored_tool_turn["content_blocks"] == ordered_blocks
 
 
 @pytest.mark.asyncio

@@ -158,6 +158,7 @@ def build_assistant_message(
     reasoning_content: str | None = None,
     reasoning_details: list[dict[str, Any]] | None = None,
     thinking_blocks: list[dict] | None = None,
+    content_blocks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build a provider-safe assistant message with optional reasoning fields."""
     msg: dict[str, Any] = {"role": "assistant", "content": content}
@@ -169,6 +170,8 @@ def build_assistant_message(
         msg["reasoning_details"] = reasoning_details
     if thinking_blocks:
         msg["thinking_blocks"] = thinking_blocks
+    if content_blocks:
+        msg["content_blocks"] = content_blocks
     return msg
 
 

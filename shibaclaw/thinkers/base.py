@@ -51,6 +51,7 @@ class LLMResponse:
     reasoning_content: str | None = None  # Kimi, DeepSeek-R1 etc.
     reasoning_details: list[dict[str, Any]] | None = None  # OpenRouter/Gemini signatures.
     thinking_blocks: list[dict] | None = None  # Anthropic extended thinking
+    content_blocks: list[dict[str, Any]] | None = None  # Provider-native ordered content.
 
     @property
     def has_tool_calls(self) -> bool:

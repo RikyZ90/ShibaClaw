@@ -1,4 +1,5 @@
 import asyncio
+from copy import deepcopy
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -35,6 +36,46 @@ class MockProvider:
             return MockResponse("The execution was correct. PASSED")
         else:
             return MockResponse("Execution completed successfully.")
+
+
+@pytest.mark.asyncio
+async def test_subagent_preserves_interleaved_content_blocks_across_tool_round_trip(tmp_path):
+    content_blocks = [
+        {"type": "thinking", "thinking": "first", "signature": "sig-1"},
+        {"type": "tool_use", "id": "call-1", "name": "list_dir", "input": {"path": "."}},
+        {"type": "thinking", "thinking": "second", "signature": "sig-2"},
+        {"type": "tool_use", "id": "call-2", "name": "list_dir", "input": {"path": "."}},
+    ]
+
+    class InterleavedProvider:
+        def __init__(self):
+            self.calls = []
+
+        def get_default_model(self):
+            return "mock-model"
+
+        async def chat_with_retry(self, messages, tools, model):
+            self.calls.append(deepcopy(messages))
+            if len(self.calls) == 1:
+                return LLMResponse(
+                    content="",
+                    tool_calls=[
+                        ToolCallRequest(id="call-1", name="list_dir", arguments={"path": "."}),
+                        ToolCallRequest(id="call-2", name="list_dir", arguments={"path": "."}),
+                    ],
+                    finish_reason="tool_calls",
+                    content_blocks=content_blocks,
+                )
+            return LLMResponse(content="done", finish_reason="stop")
+
+    provider = InterleavedProvider()
+    manager = SubagentManager(provider=provider, workspace=tmp_path, bus=MessageBus())
+
+    result = await manager._run_subagent_sync("task-1", "inspect files", "inspection")
+
+    assert result == "done"
+    assistant = next(message for message in provider.calls[1] if message["role"] == "assistant")
+    assert assistant["content_blocks"] == content_blocks
 
 @pytest.mark.asyncio
 async def test_execute_mea_loop(tmp_path):

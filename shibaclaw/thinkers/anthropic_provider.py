@@ -192,37 +192,50 @@ class AnthropicThinker(Thinker):
                     anthropic_messages.append({"role": "user", "content": new_content})
 
             elif role == "assistant":
-                new_content = []
-                for blk in msg.get("thinking_blocks") or []:
-                    if blk.get("type") == "thinking" and blk.get("signature"):
+                content_blocks = msg.get("content_blocks")
+                tool_calls = msg.get("tool_calls", [])
+                content_block_tool_ids = [
+                    blk.get("id")
+                    for blk in content_blocks or []
+                    if isinstance(blk, dict) and blk.get("type") == "tool_use"
+                ]
+                tool_call_ids = [
+                    tc.get("id") if isinstance(tc, dict) else getattr(tc, "id", None)
+                    for tc in tool_calls
+                ]
+                if content_blocks and content_block_tool_ids == tool_call_ids:
+                    new_content = [dict(blk) for blk in content_blocks]
+                else:
+                    new_content = []
+                    for blk in msg.get("thinking_blocks") or []:
+                        if blk.get("type") == "thinking" and blk.get("signature"):
+                            new_content.append(
+                                {
+                                    "type": "thinking",
+                                    "thinking": blk.get("text", ""),
+                                    "signature": blk["signature"],
+                                }
+                            )
+                        elif blk.get("type") == "redacted_thinking":
+                            new_content.append(
+                                {"type": "redacted_thinking", "data": blk.get("data", "")}
+                            )
+                    if isinstance(content, str) and content:
+                        new_content.append({"type": "text", "text": content})
+
+                    for tc in tool_calls:
                         new_content.append(
                             {
-                                "type": "thinking",
-                                "thinking": blk.get("text", ""),
-                                "signature": blk["signature"],
+                                "type": "tool_use",
+                                "id": getattr(tc, "id", None) or tc.get("id"),
+                                "name": tc["function"]["name"]
+                                if isinstance(tc, dict)
+                                else tc.function.name,
+                                "input": getattr(tc.function, "arguments", None)
+                                if not isinstance(tc, dict)
+                                else (tc["function"].get("arguments") or {}),
                             }
                         )
-                    elif blk.get("type") == "redacted_thinking":
-                        new_content.append(
-                            {"type": "redacted_thinking", "data": blk.get("data", "")}
-                        )
-                if isinstance(content, str) and content:
-                    new_content.append({"type": "text", "text": content})
-
-                tool_calls = msg.get("tool_calls", [])
-                for tc in tool_calls:
-                    new_content.append(
-                        {
-                            "type": "tool_use",
-                            "id": getattr(tc, "id", None) or tc.get("id"),
-                            "name": tc["function"]["name"]
-                            if isinstance(tc, dict)
-                            else tc.function.name,
-                            "input": getattr(tc.function, "arguments", None)
-                            if not isinstance(tc, dict)
-                            else (tc["function"].get("arguments") or {}),
-                        }
-                    )
                 if new_content:
                     anthropic_messages.append({"role": "assistant", "content": new_content})
 
@@ -323,12 +336,17 @@ class AnthropicThinker(Thinker):
         content_text = ""
         tool_calls = []
         thinking_blocks = []
+        content_blocks = []
 
         for blk in response.content:
             if blk.type == "text":
                 content_text += blk.text
+                content_blocks.append({"type": "text", "text": blk.text})
             elif blk.type == "tool_use":
                 tool_calls.append(ToolCallRequest(id=blk.id, name=blk.name, arguments=blk.input))
+                content_blocks.append(
+                    {"type": "tool_use", "id": blk.id, "name": blk.name, "input": blk.input}
+                )
             elif blk.type == "thinking":
                 thinking_blocks.append(
                     {
@@ -337,8 +355,18 @@ class AnthropicThinker(Thinker):
                         "signature": getattr(blk, "signature", None),
                     }
                 )
+                content_blocks.append(
+                    {
+                        "type": "thinking",
+                        "thinking": getattr(blk, "thinking", ""),
+                        "signature": getattr(blk, "signature", None),
+                    }
+                )
             elif blk.type == "redacted_thinking":
                 thinking_blocks.append(
+                    {"type": "redacted_thinking", "data": getattr(blk, "data", "")}
+                )
+                content_blocks.append(
                     {"type": "redacted_thinking", "data": getattr(blk, "data", "")}
                 )
 
@@ -356,6 +384,7 @@ class AnthropicThinker(Thinker):
             tool_calls=tool_calls,
             usage=usage_data,
             thinking_blocks=thinking_blocks if thinking_blocks else None,
+            content_blocks=content_blocks if content_blocks else None,
             finish_reason=response.stop_reason or "stop",
         )
 
@@ -398,67 +427,17 @@ class AnthropicThinker(Thinker):
             kwargs["tools"] = self._convert_tools(tools)
 
         try:
-            content_text = ""
-            tool_calls = []
-            thinking_blocks = []
-            usage_data = {}
-
             async with self._client.messages.stream(**kwargs) as stream:
                 async for event in stream:
                     if event.type == "content_block_delta":
                         delta = event.delta
                         if hasattr(delta, "text") and delta.text:
-                            content_text += delta.text
                             if on_token:
                                 await on_token(delta.text)
                         elif hasattr(delta, "thinking") and delta.thinking:
                             pass  # thinking deltas handled by on_progress in agent loop
 
-                # Collect final message
                 final = await stream.get_final_message()
-                # Re-parse to get tool calls and structured data
-                content_text = ""
-                tool_calls = []
-                thinking_blocks = []
-                for blk in final.content:
-                    if blk.type == "text":
-                        content_text += blk.text
-                    elif blk.type == "tool_use":
-                        tool_calls.append(
-                            ToolCallRequest(
-                                id=blk.id,
-                                name=blk.name,
-                                arguments=blk.input,
-                            )
-                        )
-                    elif blk.type == "thinking":
-                        thinking_blocks.append(
-                            {
-                                "type": "thinking",
-                                "text": getattr(blk, "thinking", ""),
-                                "signature": getattr(blk, "signature", None),
-                            }
-                        )
-                    elif blk.type == "redacted_thinking":
-                        thinking_blocks.append(
-                            {"type": "redacted_thinking", "data": getattr(blk, "data", "")}
-                        )
-
-                u = getattr(final, "usage", None)
-                if u:
-                    usage_data = {
-                        "prompt_tokens": getattr(u, "input_tokens", 0),
-                        "completion_tokens": getattr(u, "output_tokens", 0),
-                        "total_tokens": getattr(u, "input_tokens", 0)
-                        + getattr(u, "output_tokens", 0),
-                    }
-
-            return LLMResponse(
-                content=content_text or None,
-                tool_calls=tool_calls,
-                usage=usage_data,
-                thinking_blocks=thinking_blocks if thinking_blocks else None,
-                finish_reason=final.stop_reason or "stop",
-            )
+            return self._parse_response(final)
         except Exception as e:
             return LLMResponse(content=f"Error calling Anthropic: {e}", finish_reason="error")

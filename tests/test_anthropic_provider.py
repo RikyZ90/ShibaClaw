@@ -235,7 +235,7 @@ def test_parse_response_preserves_thinking_signature_and_redacted_data(monkeypat
     ]
 
 
-def test_convert_messages_replays_signed_thinking_before_assistant_content(monkeypatch):
+def test_convert_messages_without_content_blocks_keeps_legacy_replay(monkeypatch):
     thinker = _thinker(monkeypatch)
     messages = [
         {
@@ -266,6 +266,94 @@ def test_convert_messages_replays_signed_thinking_before_assistant_content(monke
                     "id": "tool-1",
                     "name": "lookup",
                     "input": {"q": "x"},
+                },
+            ],
+        }
+    ]
+
+
+def test_convert_messages_replays_anthropic_content_blocks_in_original_order(monkeypatch):
+    thinker = _thinker(monkeypatch)
+    messages = [
+        {
+            "role": "assistant",
+            "content": "Result",
+            "thinking_blocks": [
+                {"type": "thinking", "text": "signed thought", "signature": "sig"},
+                {"type": "thinking", "text": "unsigned thought"},
+                {"type": "redacted_thinking", "data": "opaque"},
+            ],
+            "tool_calls": [
+                {"id": "tool-1", "function": {"name": "lookup", "arguments": {"q": "x"}}}
+            ],
+            "content_blocks": [
+                {"type": "thinking", "thinking": "first thought", "signature": "sig-1"},
+                {"type": "tool_use", "id": "tool-1", "name": "lookup", "input": {"q": "x"}},
+                {"type": "redacted_thinking", "data": "opaque"},
+                {"type": "thinking", "thinking": "second thought", "signature": "sig-2"},
+                {"type": "text", "text": "Result"},
+            ],
+        }
+    ]
+
+    _, converted = thinker._convert_messages(messages)
+
+    assert converted == [
+        {
+            "role": "assistant",
+            "content": [
+                {"type": "thinking", "thinking": "first thought", "signature": "sig-1"},
+                {
+                    "type": "tool_use",
+                    "id": "tool-1",
+                    "name": "lookup",
+                    "input": {"q": "x"},
+                },
+                {"type": "redacted_thinking", "data": "opaque"},
+                {"type": "thinking", "thinking": "second thought", "signature": "sig-2"},
+                {"type": "text", "text": "Result"},
+            ],
+        }
+    ]
+
+
+def test_convert_messages_falls_back_when_content_block_tool_ids_do_not_match(monkeypatch):
+    thinker = _thinker(monkeypatch)
+    messages = [
+        {
+            "role": "assistant",
+            "content": "Result",
+            "thinking_blocks": [
+                {"type": "thinking", "text": "signed thought", "signature": "sig"}
+            ],
+            "tool_calls": [
+                {"id": "tool-current", "function": {"name": "lookup", "arguments": {"q": "y"}}}
+            ],
+            "content_blocks": [
+                {"type": "thinking", "thinking": "stale thought", "signature": "stale-sig"},
+                {
+                    "type": "tool_use",
+                    "id": "tool-stale",
+                    "name": "lookup",
+                    "input": {"q": "x"},
+                },
+            ],
+        }
+    ]
+
+    _, converted = thinker._convert_messages(messages)
+
+    assert converted == [
+        {
+            "role": "assistant",
+            "content": [
+                {"type": "thinking", "thinking": "signed thought", "signature": "sig"},
+                {"type": "text", "text": "Result"},
+                {
+                    "type": "tool_use",
+                    "id": "tool-current",
+                    "name": "lookup",
+                    "input": {"q": "y"},
                 },
             ],
         }
@@ -337,5 +425,9 @@ async def test_chat_streaming_preserves_thinking_signature_and_redacted_data(mon
 
     assert response.thinking_blocks == [
         {"type": "thinking", "text": "analysis", "signature": "signed"},
+        {"type": "redacted_thinking", "data": "opaque"},
+    ]
+    assert response.content_blocks == [
+        {"type": "thinking", "thinking": "analysis", "signature": "signed"},
         {"type": "redacted_thinking", "data": "opaque"},
     ]

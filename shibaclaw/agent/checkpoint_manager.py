@@ -38,7 +38,14 @@ class CheckpointManager:
             data = {
                 "session_key": session_key,
                 "iteration": iteration,
-                "messages": messages,
+                # Ordered provider-native blocks are only valid within the
+                # uninterrupted request sequence that produced them.
+                "messages": [
+                    {k: v for k, v in m.items() if k != "content_blocks"}
+                    if isinstance(m, dict)
+                    else m
+                    for m in messages
+                ],
                 "metadata": metadata or {},
             }
             

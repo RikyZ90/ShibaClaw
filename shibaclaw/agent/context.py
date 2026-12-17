@@ -555,6 +555,7 @@ Root: {workspace_path}
         reasoning_content: str | None = None,
         reasoning_details: list[dict[str, Any]] | None = None,
         thinking_blocks: list[dict] | None = None,
+        content_blocks: list[dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         """Add an assistant message to the message list."""
         messages.append(
@@ -564,6 +565,7 @@ Root: {workspace_path}
                 reasoning_content=reasoning_content,
                 reasoning_details=reasoning_details,
                 thinking_blocks=thinking_blocks,
+                content_blocks=content_blocks,
             )
         )
         return messages
