@@ -163,6 +163,33 @@ def test_azure_gpt4_deployment_keeps_temperature():
     assert payload["temperature"] == 0.7
 
 
+@pytest.mark.parametrize("reasoning_effort", [None, "high"])
+def test_azure_luna_chat_tools_normalize_saved_effort_to_none(reasoning_effort):
+    thinker = object.__new__(AzureOpenAIThinker)
+
+    payload = thinker._prepare_request_payload(
+        "gpt-6-luna",
+        [{"role": "user", "content": "Hello"}],
+        tools=[AZURE_TOOL],
+        reasoning_effort=reasoning_effort,
+    )
+
+    assert payload["reasoning_effort"] == "none"
+
+
+def test_azure_unrecognized_effort_is_preserved_at_request_time():
+    thinker = object.__new__(AzureOpenAIThinker)
+
+    payload = thinker._prepare_request_payload(
+        "gpt-5.2",
+        [{"role": "user", "content": "Hello"}],
+        tools=[AZURE_TOOL],
+        reasoning_effort="xhigh",
+    )
+
+    assert payload["reasoning_effort"] == "xhigh"
+
+
 @pytest.mark.asyncio
 async def test_azure_responses_routes_sol_tool_request_and_shapes_payload(monkeypatch):
     requests = []

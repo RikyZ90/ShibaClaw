@@ -75,6 +75,66 @@ test('reasoning fallback recognizes embedded GPT-5/GPT-6 names and excludes whol
     assert.equal(f.context.checkModelSupportsReasoning('gpt-5-search-api'), false);
 });
 
+test('reasoning fallback gates Luna choices on the provider used for tool requests', async () => {
+    const f = fixture({ models: [], providers: [
+        { id: 'openai', name: 'OpenAI', provider: 'openai' },
+        { id: 'azure_luna', name: 'Azure', provider: 'azure_openai' },
+        { id: 'openrouter', name: 'OpenRouter', provider: 'openrouter' },
+    ] });
+    await f.context.ensureAvailableModels();
+
+    assert.deepEqual(
+        Array.from(f.context.fallbackReasoningEfforts('openai/gpt-6-luna')),
+        ['none'],
+    );
+    assert.deepEqual(
+        Array.from(f.context.fallbackReasoningEfforts('azure_luna/gpt-6-luna')),
+        ['none'],
+    );
+    assert.deepEqual(
+        Array.from(f.context.fallbackReasoningEfforts('openrouter/openai/gpt-6-luna')),
+        ['low', 'medium', 'high'],
+    );
+    assert.deepEqual(
+        Array.from(f.context.fallbackReasoningEfforts('azure_luna/gpt-6.2-sol')),
+        ['low', 'medium', 'high'],
+    );
+});
+
+test('switching models clears a saved effort missing from the new catalog entry', async () => {
+    const models = [
+        { id: 'openai/gpt-5.2', raw_id: 'gpt-5.2', name: 'GPT 5.2', provider: 'openai', reasoning_efforts: ['low', 'medium', 'high', 'xhigh'] },
+        { id: 'custom/qwen3-235b', raw_id: 'qwen3-235b', name: 'Qwen 3', provider: 'custom', reasoning_efforts: ['low', 'medium', 'high'] },
+    ];
+    const f = fixture({ models, providers: [
+        { id: 'openai', name: 'OpenAI', provider: 'openai' },
+        { id: 'custom', name: 'Custom', provider: 'custom' },
+    ] });
+    for (const id of ['btn-model-select', 'model-dropdown-menu', 'model-search-input', 'model-list-container', 'active-model-display']) f.add(id);
+    await f.context.ensureAvailableModels();
+    f.context.state.sessionId = 'session/1';
+    f.context.state.activeModelId = models[0].id;
+    f.run('_activeSessionReasoningEffort = "xhigh"');
+    f.context.openComposerMenu = (_, menu) => { menu.style.display = 'flex'; };
+    f.context.positionComposerMenu = () => {};
+    f.context.setupModelSelector();
+    const menu = f.document.getElementById('model-dropdown-menu');
+    menu.style.display = 'none';
+    f.event(f.document.getElementById('btn-model-select'), 'click');
+    await settle();
+    const nextModel = f.document.getElementById('model-list-container').querySelectorAll('.model-item')
+        .find(item => item.textContent.includes('Qwen 3'));
+    f.event(nextModel, 'click');
+    await settle();
+
+    const patch = f.requests.find(request => request.options?.method === 'PATCH');
+    assert.deepEqual(JSON.parse(patch.options.body), {
+        model: 'custom/qwen3-235b',
+        reasoning_effort: null,
+    });
+    assert.equal(f.run('_activeSessionReasoningEffort'), null);
+});
+
 test('manual models preserve org/model and offer a choice for each active source without catalogs', async () => {
     const f = fixture({ models: [], providers: sources });
     await f.context.ensureAvailableModels();

@@ -12,7 +12,13 @@ from loguru import logger
 from openai import AsyncOpenAI
 
 from shibaclaw.thinkers.base import LLMResponse, Thinker, ToolCallRequest
-from shibaclaw.thinkers.registry import ProviderSpec, find_by_model, find_by_name, find_gateway
+from shibaclaw.thinkers.registry import (
+    ProviderSpec,
+    find_by_model,
+    find_by_name,
+    find_gateway,
+    normalize_model_reasoning_effort,
+)
 
 _ALNUM = string.ascii_letters + string.digits
 
@@ -235,6 +241,16 @@ class OpenAIThinker(Thinker):
             ("o1", "o3", "o4", "gpt-5", "gpt-6")
         )
 
+    def _reasoning_contract_provider(self) -> str:
+        """Return the provider whose Chat Completions contract is in use."""
+        if self._gateway and self._gateway.is_gateway:
+            return self._provider_name or ""
+        base_url = getattr(self._client, "base_url", None)
+        host = getattr(base_url, "host", None)
+        if host == "api.openai.com" or bool(host and host.endswith(".api.openai.com")):
+            return "openai"
+        return self._provider_name or ""
+
     async def _catalog_rows(self) -> list[Any]:
         client = self._client
         base_url = getattr(client, "base_url", None)
@@ -360,6 +376,13 @@ class OpenAIThinker(Thinker):
 
         self._apply_model_overrides(original_model, kwargs)
 
+        reasoning_effort = normalize_model_reasoning_effort(
+            resolved_model,
+            reasoning_effort,
+            self._reasoning_contract_provider(),
+            api="chat_completions",
+            tools=bool(tools),
+        )
         if reasoning_effort:
             kwargs["reasoning_effort"] = reasoning_effort
 
@@ -466,6 +489,13 @@ class OpenAIThinker(Thinker):
 
         self._apply_model_overrides(original_model, kwargs)
 
+        reasoning_effort = normalize_model_reasoning_effort(
+            resolved_model,
+            reasoning_effort,
+            self._reasoning_contract_provider(),
+            api="chat_completions",
+            tools=bool(tools),
+        )
         if reasoning_effort:
             kwargs["reasoning_effort"] = reasoning_effort
 

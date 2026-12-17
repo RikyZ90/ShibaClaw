@@ -124,6 +124,38 @@ def test_get_model_reasoning_efforts():
     assert get_model_reasoning_efforts("") == []
 
 
+def test_reasoning_efforts_follow_provider_and_tool_endpoint():
+    from shibaclaw.thinkers.registry import (
+        get_model_reasoning_efforts,
+        normalize_model_reasoning_effort,
+    )
+
+    assert get_model_reasoning_efforts(
+        "gpt-6-luna", "openai", api="chat_completions", tools=True
+    ) == ["none"]
+    assert get_model_reasoning_efforts(
+        "gpt-6-luna", "openrouter", api="chat_completions", tools=True
+    ) == ["low", "medium", "high"]
+    assert get_model_reasoning_efforts(
+        "gpt-6-luna", "openai", api="chat_completions", tools=False
+    ) == ["low", "medium", "high"]
+    assert get_model_reasoning_efforts(
+        "gpt-6.2-sol", "azure_openai", api="responses", tools=True
+    ) == ["low", "medium", "high"]
+    assert normalize_model_reasoning_effort(
+        "gpt-6-luna", "high", "openai", api="chat_completions", tools=True
+    ) == "none"
+    assert normalize_model_reasoning_effort(
+        "gpt-4.1", "high", "openai", api="chat_completions", tools=True
+    ) == "high"
+    assert normalize_model_reasoning_effort(
+        "gpt-5.2", "xhigh", "openai", api="chat_completions", tools=True
+    ) == "xhigh"
+    assert normalize_model_reasoning_effort(
+        "claude-sonnet-4.5", "high", "openrouter", api="chat_completions", tools=True
+    ) == "high"
+
+
 class _Scripted(Thinker):
     def __init__(self, replies: list[LLMResponse]):
         super().__init__()
@@ -438,4 +470,3 @@ async def test_sse_failure_inside_fallback_leaves_cache_lookup_to_outer_call(mon
     assert thinker.streaming_models == ["primary"] * 4 + ["backup"]
     assert thinker.models == ["primary"] + ["backup"] * 4
     assert delays == [1, 2, 4, 1, 1, 2, 4]
-
