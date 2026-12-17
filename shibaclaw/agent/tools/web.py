@@ -101,7 +101,6 @@ class WebSearchTool(Tool):
         self.config = config if config is not None else WebSearchConfig()
         self.proxy = proxy
         self._client: httpx.AsyncClient | None = None
-        self._webrouter: Any = None
 
     def _get_client(self) -> httpx.AsyncClient:
         if self._client is None or self._client.is_closed:
@@ -282,17 +281,24 @@ class WebSearchTool(Tool):
 
         The router is built with ``use_environment=False``: it reads no provider key from the
         environment or from .env files, so keys set for other tools are never sent or billed.
+        Each search opens and closes its own router, so no HTTP client outlives the call.
+        WebRouter cannot route its backends through ``tools.web.proxy``, so a configured proxy
+        is refused instead of being bypassed.
         """
+        if self.proxy:
+            return (
+                "Error: the webrouter search provider cannot use tools.web.proxy; "
+                "unset the proxy or choose another search provider"
+            )
         try:
             from web_router import AsyncWebRouter
         except ImportError:
             return "Error: WebRouter is not installed. Install it with: pip install 'shibaclaw[webrouter]'"
         try:
-            if self._webrouter is None:
-                self._webrouter = AsyncWebRouter(use_environment=False)
-            response = await self._webrouter.search(
-                query, max_results=n, timeout=WEBROUTER_TIMEOUT_S, data_apis=False
-            )
+            async with AsyncWebRouter(use_environment=False) as router:
+                response = await router.search(
+                    query, max_results=n, timeout=WEBROUTER_TIMEOUT_S, data_apis=False
+                )
             items = [
                 {
                     "title": r.title or "",
