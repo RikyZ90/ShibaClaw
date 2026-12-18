@@ -120,7 +120,61 @@ def test_chat_uses_direct_openai_reasoning_parameters(
         assert "max_completion_tokens" not in kwargs
 
 
-def test_openai_provider_explicit_base_url_uses_reasoning_parameters():
+def test_openai_provider_uses_sdk_default_base_url(monkeypatch):
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    thinker = OpenAIThinker(
+        api_key="test-key",
+        provider_name="openai",
+        api_base=None,
+        default_model="gpt-6.2-sol",
+    )
+    try:
+        assert thinker._client.base_url.host == "api.openai.com"
+    finally:
+        asyncio.run(thinker._client.close())
+
+
+def test_openai_provider_honors_sdk_base_url_environment(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://openai-proxy.example/v1")
+    thinker = OpenAIThinker(
+        api_key="test-key",
+        provider_name="openai",
+        api_base=None,
+        default_model="gpt-6.2-sol",
+    )
+    try:
+        assert thinker._client.base_url.host == "openai-proxy.example"
+    finally:
+        asyncio.run(thinker._client.close())
+
+
+def test_openai_provider_debug_log_excludes_base_url_credentials(monkeypatch):
+    messages = []
+    monkeypatch.setattr("shibaclaw.thinkers.openai_provider.logger.debug", messages.append)
+    monkeypatch.setenv(
+        "OPENAI_BASE_URL",
+        "https://synthetic-user:synthetic-password@openai-proxy.example/v1"
+        "?token=synthetic-token",
+    )
+
+    thinker = OpenAIThinker(
+        api_key="test-key",
+        provider_name="openai",
+        api_base=None,
+        default_model="gpt-6.2-sol",
+    )
+    try:
+        message = messages[-1]
+        assert "openai-proxy.example" in message
+        assert "synthetic-user" not in message
+        assert "synthetic-password" not in message
+        assert "synthetic-token" not in message
+    finally:
+        asyncio.run(thinker._client.close())
+
+
+def test_openai_provider_explicit_base_url_uses_reasoning_parameters(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://ignored.example/v1")
     thinker = OpenAIThinker(
         api_key="test-key",
         provider_name="openai",
@@ -130,6 +184,37 @@ def test_openai_provider_explicit_base_url_uses_reasoning_parameters():
     try:
         assert thinker._client.base_url.host == "api.openai.com"
         assert thinker._uses_openai_reasoning_params("gpt-6.2-sol") is True
+    finally:
+        asyncio.run(thinker._client.close())
+
+
+def test_openai_compatible_provider_uses_nonempty_registry_default(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://ignored.example/v1")
+    thinker = OpenAIThinker(
+        api_key="test-key",
+        provider_name="deepseek",
+        api_base=None,
+        default_model="deepseek/deepseek-chat",
+    )
+    try:
+        assert thinker._client.base_url.host == "api.deepseek.com"
+    finally:
+        asyncio.run(thinker._client.close())
+
+
+def test_openai_compatible_provider_with_empty_default_ignores_sdk_fallback(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://ignored.example/v1")
+    thinker = OpenAIThinker(
+        api_key="test-key",
+        provider_name="vllm",
+        api_base=None,
+        default_model="vllm/test-model",
+    )
+    try:
+        assert thinker._client.base_url.host not in {
+            "ignored.example",
+            "api.openai.com",
+        }
     finally:
         asyncio.run(thinker._client.close())
 

@@ -2,12 +2,35 @@
 
 import asyncio
 import os
+import re
 from typing import Any
 
 from anthropic import AsyncAnthropic
 from loguru import logger
 
 from shibaclaw.thinkers.base import LLMResponse, Thinker, ToolCallRequest
+
+
+_CLAUDE_SAMPLING_RULE_RE = re.compile(
+    r"(?:^|[./])claude-(?:(?:fable|mythos)\b|"
+    r"(?:opus|sonnet|haiku)-(\d+)(?:[-.](\d{1,2})(?!\d))?)"
+)
+
+
+def _accepts_sampling_params(model: str) -> bool:
+    """Apply Anthropic's API parameter deprecation rule for sampling params.
+
+    Claude 4.7 and later models, plus Claude Fable and Mythos, accept only the
+    default sampling values on API versions before 2026-10-21.
+    """
+    # The 1-2 digit minor plus negative lookahead leaves dated IDs at 4.0/4.1/4.5.
+    match = _CLAUDE_SAMPLING_RULE_RE.search(model.lower())
+    if match is None:
+        return True
+    if match.group(1) is None:
+        return False
+    version = (int(match.group(1)), int(match.group(2) or 0))
+    return version < (4, 7)
 
 
 def _apply_thinking_kwargs(model: str, reasoning_effort: str | None, kwargs: dict[str, Any]) -> None:
@@ -217,8 +240,9 @@ class AnthropicThinker(Thinker):
             "model": model,
             "max_tokens": max(1, max_tokens),
             "messages": anthropic_messages,
-            "temperature": temperature,
         }
+        if _accepts_sampling_params(model):
+            kwargs["temperature"] = temperature
 
         if reasoning_effort:
             _apply_thinking_kwargs(model, reasoning_effort, kwargs)
@@ -290,8 +314,9 @@ class AnthropicThinker(Thinker):
             "model": model,
             "max_tokens": max(1, max_tokens),
             "messages": anthropic_messages,
-            "temperature": temperature,
         }
+        if _accepts_sampling_params(model):
+            kwargs["temperature"] = temperature
 
         if reasoning_effort:
             _apply_thinking_kwargs(model, reasoning_effort, kwargs)

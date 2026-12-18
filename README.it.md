@@ -1,105 +1,58 @@
 <p align="center">
-  <img src="assets/shibaclaw_logo_readme.webp" width="640" alt="ShibaClaw">
+  <img src="assets/shibaclaw_logo_readme.webp" width="360" alt="ShibaClaw">
 </p>
 
 <h1 align="center">ShibaClaw</h1>
 
-<p align="center"><i>Agent IA self-hosted, incentrato sulla sicurezza, con interfaccia web integrata</i></p>
+<p align="center"><b>Un agente IA personale self-hosted con WebUI integrata. Usa modelli locali o cloud, con memoria, strumenti e automazioni in un unico posto.</b></p>
 
 <p align="center">
-  <a href="https://pypi.org/project/shibaclaw/"><img src="https://img.shields.io/pypi/v/shibaclaw.svg?style=flat-square&color=orange" alt="version"></a>
-  <a href="https://pepy.tech/projects/shibaclaw"><img src="https://static.pepy.tech/personalized-badge/shibaclaw?period=total&units=ABBREVIATION&left_color=YELLOWGREEN&right_color=ORANGE&left_text=downloads" alt="PyPI Downloads"></a>
-  <img src="https://img.shields.io/badge/python-%3E%3D3.12-blue?style=flat-square&logo=python&logoColor=white" alt="python">
-  <a href="https://github.com/RikyZ90/ShibaClaw/blob/main/LICENSE">
-  <img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache 2.0 License" height="20"></a>
-  <a href="https://deepwiki.com/RikyZ90/ShibaClaw">
-  <img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" height="20">
-</a>
+  <a href="https://pypi.org/project/shibaclaw/"><img src="https://img.shields.io/pypi/v/shibaclaw.svg?style=flat-square&color=orange" alt="versione"></a>
+  <a href="https://pepy.tech/projects/shibaclaw"><img src="https://static.pepy.tech/personalized-badge/shibaclaw?period=total&units=ABBREVIATION&left_color=YELLOWGREEN&right_color=ORANGE&left_text=downloads" alt="Download PyPI"></a>
+  <a href="https://hub.docker.com/r/rikyz90/shibaclaw"><img src="https://img.shields.io/docker/pulls/rikyz90/shibaclaw?style=flat-square" alt="Download da Docker"></a>
+  <img src="https://img.shields.io/badge/python-%3E%3D3.12-blue?style=flat-square&logo=python&logoColor=white" alt="Python">
+  <a href="https://github.com/RikyZ90/ShibaClaw/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Licenza Apache 2.0"></a>
+  <a href="https://github.com/RikyZ90/ShibaClaw/actions/workflows/ci.yml"><img src="https://github.com/RikyZ90/ShibaClaw/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI su main"></a>
+  <a href="https://deepwiki.com/RikyZ90/ShibaClaw"><img src="https://raw.githubusercontent.com/RikyZ90/ShibaClaw/main/assets/deepwiki-badge.svg" alt="Chiedi a DeepWiki"></a>
 </p>
 
-<p align="center">
-  <a href="#funzionalità">Funzionalità</a> ·
-  <a href="#avvio-rapido">Avvio Rapido</a> ·
-  <a href="#sicurezza">Sicurezza</a> ·
-  <a href="#sistema-di-memoria">Memoria</a> ·
-  <a href="#provider-supportati">Provider</a> ·
-  <a href="#architettura">Architettura</a> ·
-  <a href="#canali">Canali</a> ·
-  <a href="#risoluzione-dei-problemi">Risoluzione dei problemi</a>
-</p>
-
-<p align="center">
-  🌐 <a href="./README.zh-CN.md">简体中文</a> ·
-  <a href="./README.es.md">Español</a> ·
-  <a href="./README.pt-BR.md">Português (BR)</a> ·
-  <a href="./README.ja.md">日本語</a> ·
-  <a href="./README.de.md">Deutsch</a> ·
-  <a href="./README.fr.md">Français</a> ·
-  <a href="./README.it.md">Italiano</a>
-</p>
-
----
-
-<details open>
-<summary>🚀 <b>Novità — v1.1.2</b> (fai clic per espandere)</summary>
-
-**Versione v1.1.2 (2026-10-25):**
-
-- **Correzioni di sicurezza** — Richieste versioni corrette di `filelock` e `pypdf` per il supporto RAG opzionale e aggiornata la dipendenza `setuptools` nel lockfile.
-- **Delega affidabile e verifiche per progetto** — Le attività in background mantengono lo stato dopo la riconnessione della chat, distinguono l’esecuzione dalla verifica facoltativa e mostrano codici di uscita reali, log limitati e durata dei controlli. Consulta [la guida](./docs/PROJECT_VERIFICATION.md).
-- **Rendering della chat** — Ripristina correttamente risposte finali e messaggi persi, mantiene l’input attivo quando arriva un risultato in background e mostra i dettagli delle attività in modo sicuro su desktop e mobile.
-
-- **Installazione Windows** — Il comando PowerShell scarica il setup per utente, ne verifica lo SHA256 e lo avvia. Durante il primo avvio la finestra resta reattiva mentre parte il servizio locale.
-
-- **Design v1.0.3, miglioramenti del runtime reintegrati** — Mantiene il design originale dell’interfaccia v1.0.3 e reintegra miglioramenti e correzioni non UI di v1.0.4/v1.0.5: affidabilità del runtime, retry e cataloghi dei provider, OAuth in abbonamento, automazioni, subagenti e auto-evoluzione opzionale. Restano le protezioni della privacy, la verifica esatta dell’host del catalogo Gemini e gli aggiornamenti di sicurezza delle dipendenze. Il successivo redesign dell’interfaccia non è incluso.
-- **Correzioni mirate dell’interfaccia** — Mantiene raggiungibili cronologia e comandi della barra laterale e sposta Impostazioni nel footer compatto. Il badge di utilizzo del contesto è l’unico pulsante accessibile per il contesto. Desktop e telefoni più larghi usano una sola barra del compositore; sui telefoni stretti ci sono due righe con comandi touch da 44px, nomi dei modelli su una riga e contesto in percentuale. I menu di modello, ragionamento e raccolta condividono il tema, seguono i pulsanti e restano entro lo schermo.
-- **Schede di login in abbonamento ripristinate** — In Impostazioni tornano le schede Claude e Google Gemini, con inserimento del codice e stato della connessione. Gemini richiede ancora la configurazione sul server di `SHIBACLAW_GEMINI_OAUTH_CLIENT_ID` e `SHIBACLAW_GEMINI_OAUTH_CLIENT_SECRET`. L’accesso OAuth reale non è stato verificato per questa versione.
-- **Pannello Evolution ripristinato** — Ripristina l’accesso al pannello di stato Evolution, in sola lettura, mantenendo lo stile dell’interfaccia.
-- **Funzioni Library ripristinate** — Ripristina il grafo delle relazioni tra profili e i dettagli dei profili, insieme ai documenti modificabili You e People, mantenendo il design originale. Library usa una sola barra compatta, con un selettore delle sezioni sugli schermi stretti. La navigazione laterale usa icone compatte con nomi in overlay e etichette sempre visibili sugli schermi touch.
-
-Consulta [CHANGELOG.md](./CHANGELOG.md) per la cronologia completa delle versioni.
-
-</details>
-
----
-
-ShibaClaw è un agente IA self-hosted da eseguire sul proprio computer o server: un motore Python con interfaccia web integrata, supporto SDK nativo per 28 provider di modelli e 11 integrazioni per piattaforme di chat (Discord, Telegram, Slack, WhatsApp, Matrix e altre). È progettato attorno a tre priorità — semplicità, sicurezza e privacy — con protezioni come l'audit delle vulnerabilità CVE in fase di installazione, l'incapsulamento anti-prompt injection e la protezione SSRF integrate direttamente nel core invece di essere aggiunte come strumenti esterni posticci.
+## Demo
 
 <p align="center">
   <img src="assets/shibdemo.webp" width="480" alt="Demo Desktop ShibaClaw" style="margin-right: 12px; vertical-align: middle;">
   <img src="assets/shibmobiledemo.webp" width="188" alt="Demo Mobile ShibaClaw" style="vertical-align: middle;">
 </p>
 
-> [!NOTE]
-> Le note di rilascio si trovano in [CHANGELOG.md](./CHANGELOG.md).
+## Perché ShibaClaw?
 
-## Funzionalità
+Per chi desidera un assistente IA personale da installare e gestire sul proprio computer o server, con un'interfaccia e strumenti configurabili pronti all'uso.
 
-- **Core incentrato sulla sicurezza** — vault di credenziali crittografato, audit CVE in fase di installazione, incapsulamento anti-prompt injection, protezione da SSRF/DNS-rebinding
-- **Memoria a tre livelli e gestore WebUI** — memoria di lavoro, semantica (FAISS) e procedurale con gestione interattiva da WebUI, modifica in tempo reale, diario dei sogni e quarantena sicura
-- **UX interattiva human-in-the-loop** — prompt strutturati durante il turno (`ask_user`), credenziali del vault mascherate, schede di avanzamento e sandbox dinamica dei permessi
-- **28 provider, SDK nativi** — OpenAI, Anthropic, Gemini, DeepSeek e altri, senza alcun layer proxy LiteLLM
-- **Web e mobile** — esponi la WebUI sulla tua rete locale (LAN) e usa lo stesso agente dallo smartphone
-- **App desktop per Windows** — launcher nativo con integrazione nella barra delle applicazioni (system tray)
-- **Pronto per MCP** — connetti qualsiasi server MCP, i tool vengono registrati automaticamente
+- **Un unico spazio di lavoro** — WebUI integrata, launcher desktop per Windows e layout mobile per l'accesso tramite LAN.
+- **Il modello che preferisci** — LLM locali tramite Ollama o un server compatibile con OpenAI; provider cloud e integrazioni OAuth documentate.
+- **Contesto persistente** — memoria modificabile, skill riutilizzabili e una base di conoscenza documentale opzionale.
+- **Strumenti e MCP** — strumenti per file, shell e web, oltre a strumenti esterni tramite il Model Context Protocol.
+- **Attività multi-agente e automazione** — subagenti isolati o in fork, attività pianificate e [verifica del progetto](docs/PROJECT_VERIFICATION.md) opzionale (in inglese).
+- **Controlli di sicurezza nel core** — vault di credenziali crittografato, restrizioni del workspace, filtro SSRF e difese contro la prompt injection. Consulta [ambito e limiti](#sicurezza).
 
-## Avvio Rapido
+Confronta i requisiti in [ShibaClaw rispetto a OpenClaw, nanobot e Hermes Agent](docs/COMPARISON.md) (in inglese).
 
-**Requisiti:** Docker, oppure Python 3.12+ per la modalità pip. L'installer automatico per Windows non richiede nessuno dei due — include un'app desktop precompilata.
+## Avvio rapido
+
+**Requisiti:** Docker oppure Python 3.12+ per l'installazione con pip. L'installer automatico per Windows non richiede nessuno dei due: include un'app desktop precompilata.
 
 ### Installer automatico (consigliato)
 
-Un solo comando scarica l'ultima release, imposta i collegamenti e avvia l'interfaccia utente.
+Scegli l'installer per il tuo sistema operativo oppure usa Docker o pip, come indicato di seguito.
 
 > [!TIP]
-> Porta il tuo modello: connettiti a endpoint locali (Ollama, LM Studio) o sfrutta i piani gratuiti delle API tramite OpenRouter per iniziare a chattare a costo zero.
+> Usa il modello che preferisci: inizia con [Ollama](docs/integrations/OLLAMA.md), un endpoint compatibile con OpenAI o un provider cloud come [OpenRouter](docs/integrations/OPENROUTER.md) (guide in inglese). Disponibilità dei modelli, prezzi e limiti dipendono dal provider.
 
 **🪟 Windows (PowerShell):**
 ```powershell
 irm https://github.com/RikyZ90/ShibaClaw/releases/latest/download/install.ps1 | iex
 ```
 
-Oppure scarica e apri **[ShibaClaw-Setup.exe](https://github.com/RikyZ90/ShibaClaw/releases/latest/download/ShibaClaw-Setup.exe)**. Il comando PowerShell scarica lo stesso setup, verifica il suo SHA256 rispetto al digest dell'asset della release GitHub e lo avvia.
+In alternativa, scarica e apri **[ShibaClaw-Setup.exe](https://github.com/RikyZ90/ShibaClaw/releases/latest/download/ShibaClaw-Setup.exe)**. Il comando PowerShell scarica lo stesso setup, ne verifica lo SHA256 rispetto al digest dell'asset della release GitHub e lo avvia.
 
 **🐧 Linux / 🍎 macOS:**
 ```bash
@@ -107,17 +60,16 @@ curl -fsSL https://github.com/RikyZ90/ShibaClaw/releases/latest/download/install
 ```
 
 > [!NOTE]
-> Su Windows il setup installa l'app desktop per il tuo utente in `%LocalAppData%\ShibaClaw`, senza richiedere Python. I dati esistenti in `%USERPROFILE%\.shibaclaw` vengono conservati. Gli aggiornamenti dell'app installata hanno due passaggi: **Download update**, poi **Restart to update** quando sei pronto. La disinstallazione dalle Impostazioni Windows conserva i dati personali. Lo ZIP portabile resta disponibile come opzione avanzata, con aggiornamenti manuali. Su Linux/macOS lo script effettua l'installazione tramite pip in un ambiente virtuale isolato. Vedi [installazione Windows e packaging locale](docs/WINDOWS_INSTALLATION.md).
+> Il setup di Windows esegue un'installazione per utente e conserva i dati esistenti. Linux/macOS usano pip in un ambiente virtuale isolato. Consulta le [opzioni di installazione, aggiornamento e ZIP portatile per Windows](docs/WINDOWS_INSTALLATION.md) (in inglese).
 
 ### Docker
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/RikyZ90/ShibaClaw/main/docker-compose.yml -o docker-compose.yml
 docker compose up -d     # scarica da Docker Hub
-docker exec -it shibaclaw-gateway shibaclaw print-token
 ```
 
-Apri `http://localhost:3000`, incolla il token e segui la procedura guidata di onboarding. Esponi `shibaclaw-web` sulla tua LAN (ad es. tramite reverse proxy) per accedervi dal tuo smartphone.
+Apri `http://localhost:3000`, crea il tuo account amministratore al primo avvio (oppure accedi a un account esistente) e segui la procedura guidata di onboarding. Per accedervi dal telefono, configura l'accesso autenticato tramite LAN, ad esempio con un reverse proxy HTTPS.
 
 ### pip
 
@@ -126,56 +78,80 @@ pip install shibaclaw
 shibaclaw web --with-gateway   # avvia la WebUI + il motore dell'agente sulla porta :3000
 ```
 
-Apri `http://localhost:3000` e segui la procedura guidata di onboarding, oppure esegui `shibaclaw onboard` per la versione a riga di comando della medesima configurazione.
+Apri `http://localhost:3000`, crea il tuo account amministratore al primo avvio e segui la procedura guidata di onboarding. `shibaclaw onboard` configura l'agente e il workspace dalla CLI; la creazione dell'account WebUI avviene comunque nel browser.
+
+Se ShibaClaw ti è utile, valuta di [aggiungere una stella al repository](https://github.com/RikyZ90/ShibaClaw) per aiutare altre persone a scoprirlo.
+
+## Esplora
+
+[Demo](#demo) · [Perché ShibaClaw?](#perché-shibaclaw) · [Installazione](#avvio-rapido) · [Funzionalità](#funzionalità) · [Integrazioni](docs/integrations/README.md) (in inglese) · [Documentazione](docs/README.md) (in inglese)
+
+[Provider](#provider-supportati) · [MCP](#mcp-e-integrazioni) · [Memoria](#sistema-di-memoria) · [Sicurezza](#sicurezza) · [Confronto](docs/COMPARISON.md) (in inglese) · [Architettura](#architettura) · [Contribuire](CONTRIBUTING.md) (in inglese) · [Novità](#novità)
+
+🌐 [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [日本語](README.ja.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Italiano](README.it.md)
+
+Questa traduzione segue la struttura del README inglese corrente; consulta la [checklist di sincronizzazione](docs/CONTRIBUTING_IDEAS.md#readme-translation-sync) (in inglese).
+
+## Funzionalità
+
+| Area | Funzionalità incluse | Ulteriori informazioni |
+|---|---|---|
+| Runtime dell'agente | Nuovi tentativi dei provider, registrazione durevole degli strumenti, protezioni per contesto e risorse, subagenti isolati o in fork | [Verifica del progetto](docs/PROJECT_VERIFICATION.md) (in inglese) |
+| WebUI interattiva | Domande durante il turno (`ask_user`), schede di avanzamento, credenziali mascherate, controlli dei permessi | [Demo](#demo) |
+| Memoria e conoscenza | Memoria a lungo termine modificabile, cronologia delle sessioni, skill riutilizzabili, recupero documenti opzionale | [Memoria](#sistema-di-memoria), [RAG](#base-di-conoscenza-rag) |
+| Automazione IA | Pianificazioni una tantum, a intervalli e cron; attività heartbeat | [Automazioni](#automazione-e-pianificazione) |
+| Comunicazione | WebUI e integrazioni di messaggistica, tra cui Discord, Telegram, Slack e Matrix | [Canali](#canali) |
+| Estensioni | Strumenti MCP, plugin per canali e TTS, auto-evoluzione facoltativa con controlli di convalida | [MCP](#mcp-e-integrazioni), [Plugin](#sistema-di-plugin) |
 
 ---
 
 ## Sicurezza
 
-Le difese normalmente distribuite tra moduli applicativi o proxy esterni sono integrate nel core di ShibaClaw e attive per impostazione predefinita.
+I controlli di sicurezza fanno parte del runtime dell'agente. La loro efficacia dipende dalla configurazione, dagli strumenti di audit installati e dagli strumenti che autorizzi.
 
 | Livello | Funzione |
 |---|---|
-| Audit in fase di installazione | Verifica `pip` e `npm` prima dell'esecuzione — blocca CVE critiche/alte |
-| Incapsulamento prompt-injection e pre-scansione | Racchiude ogni output di tool in delimitatori randomizzati `<tool_output_...>`; pre-scansione regex anti-jailbreak |
-| Rafforzamento della shell | Oltre 20 pattern bloccati, normalizzazione dei caratteri di escape, rilevamento URL interni |
-| Motore local-first | L'emulatore di comandi nativo (`ls`, `cat`) azzera l'overhead dei sottoprocessi; fallback offline a `tiktoken` |
-| Protezione di rete | Filtraggio SSRF, riconvalida dei reindirizzamenti, risoluzione sicura contro il DNS-rebinding |
-| Sandbox del workspace | Strumenti di gestione file ed esploratore vincolati al workspace configurato |
-| Controllo degli accessi | Autenticazione con Bearer token, verifiche a tempo costante, allowlist per i canali, rate limiting opzionale |
-| Architettura distribuita | Interfaccia utente (~128 MB) separata dal cervello dell'agente (~256 MB+) |
+| Archiviazione delle credenziali | Vault crittografato con Fernet; chiave di crittografia nel portachiavi del sistema operativo, quando disponibile, con ripiego su un file della chiave ad accesso limitato |
+| Audit in fase di installazione | Controlla i comandi riconosciuti per l'installazione dei pacchetti; quando l'audit viene completato, blocca l'installazione se i risultati raggiungono il livello di gravità configurato. Strumenti mancanti, errori o timeout possono consentire l'installazione con un avviso |
+| Difese contro la prompt injection | Delimitatori casuali per l'output degli strumenti e pre-scansione dei contenuti non attendibili |
+| Rafforzamento della shell | Pattern di blocco, normalizzazione dei caratteri di escape, rilevamento degli URL interni |
+| Protezione di rete | Filtro SSRF, nuova convalida dei reindirizzamenti, risoluzione sicura contro il DNS rebinding |
+| Sandbox del workspace | Strumenti per i file ed esploratore di file limitati per impostazione predefinita al workspace configurato |
+| Controllo degli accessi | Accesso amministratore con nome utente e password, autenticazione tramite token di sessione, allowlist dei canali, limitazione facoltativa della frequenza |
 
-Ogni output dei tool viene racchiuso in un delimitatore generato dinamicamente con un nonce casuale (es. `<tool_output_a1b2c3d4>`), in modo tale che un utente malintenzionato non possa chiudere prematuramente il tag né iniettare false istruzioni di sistema tramite l'output dei tool — il delimitatore è del tutto imprevedibile per sessione.
+Le difese contro la prompt injection riducono l'esposizione agli output non attendibili degli strumenti, ma non possono garantire un comportamento sicuro del modello. Proteggi l'account host e la chiave del vault, controlla i permessi degli strumenti e usa autenticazione e HTTPS quando esponi la WebUI oltre localhost. L'uso di un modello cloud o di un servizio MCP remoto invia i contenuti pertinenti a tale servizio.
 
 > [!TIP]
-> Questo meccanismo di incapsulamento è disponibile anche come libreria standalone: [Muzzle](https://github.com/RikyZ90/Muzzle), una libreria Python priva di dipendenze integrabile in qualsiasi framework di agenti (LangChain, LlamaIndex, CrewAI, AutoGen o loop personalizzati).
+> L'incapsulamento dell'output degli strumenti è disponibile anche come [Muzzle](https://github.com/RikyZ90/Muzzle). Consulta la [politica di sicurezza](SECURITY.md) (in inglese) per le segnalazioni e l'[implementazione](shibaclaw/security/) per i controlli attuali.
 
-## Sistema di Memoria
+## Sistema di memoria
 
-ShibaClaw adotta un'architettura di memoria a tre livelli:
+ShibaClaw conserva il contesto su tre livelli:
 
-1. **Memoria di lavoro** (per sessione) — contesto a scorrimento con riassunto automatico e troncamento intelligente basato sui token
-2. **Memoria semantica** (cross-session) — archivio vettoriale FAISS + sentence-transformers con estrazione automatica dei fatti e ricerca semantica
-3. **Memoria procedurale** (skill e automazioni) — flussi di lavoro appresi salvati come skill riutilizzabili, oltre a pianificazioni in stile cron
+1. **Memoria di lavoro** (per sessione) — contesto scorrevole con riepilogo automatico e troncamento basato sui token
+2. **Memoria a lungo termine** (tra sessioni) — file `USER.md`, `memory/MEMORY.md` e `memory/HISTORY.md` modificabili, con estrazione dei fatti e ricerca ordinata nella cronologia
+3. **Memoria procedurale** (skill e automazioni) — flussi di lavoro appresi e salvati come skill riutilizzabili, oltre a pianificazioni in stile cron
 
-L'apprendimento proattivo estrae e salva automaticamente i fatti utili, l'auto-compattazione previene lo sforamento del contesto e le sessioni vengono archiviate in formato JSONL append-only per un logging veloce e memory-friendly.
+La WebUI permette di modificare la memoria e accedere al diario dei sogni e alle voci in quarantena; le sessioni vengono archiviate come JSONL append-only. La [base di conoscenza](#base-di-conoscenza-rag) opzionale aggiunge il recupero di documenti tramite FAISS, separatamente da questi file di memoria.
 
-## MCP e Integrazioni
+## MCP e integrazioni
 
-ShibaClaw supporta il Model Context Protocol, potendosi connettere a qualsiasi server compatibile con MCP — Google Drive, Slack, GitHub, PostgreSQL e altri — senza dover modificare il codice di base. Configura i server direttamente dal pannello Impostazioni.
+ShibaClaw è un agente MCP: si connette a strumenti esterni tramite il Model Context Protocol e registra gli strumenti restituiti da ogni server configurato. Aggiungi i server nelle Impostazioni; trasporto, autenticazione e comportamento degli strumenti devono essere compatibili con il server scelto.
 
-Per i servizi SaaS più diffusi (Gmail, Google Drive, Slack, GitHub, Outlook...), ShibaClaw si integra con [Klavis](https://klavis.ai): un'unica chiave API consente connessioni OAuth con un clic invece di dover registrare manualmente un'applicazione OAuth presso ogni singolo provider. Le applicazioni collegate vengono registrate automaticamente come server MCP nella sessione attiva.
+La funzionalità App connesse si integra con [Klavis](https://klavis.ai) per connessioni OAuth ospitate e server MCP. Le app disponibili e l'accesso dipendono dal tuo account Klavis. Prima di connettere un server, esaminane i permessi e il trattamento dei dati.
 
-## Provider Supportati
+Per configurare i modelli, usa le [guide dedicate alle integrazioni](docs/integrations/README.md) (in inglese): [OpenAI Codex](docs/integrations/OPENAI_CODEX.md), [Claude](docs/integrations/CLAUDE.md), [GitHub Copilot](docs/integrations/GITHUB_COPILOT.md), [OpenRouter](docs/integrations/OPENROUTER.md) e [Ollama](docs/integrations/OLLAMA.md).
 
-ShibaClaw utilizza SDK nativi — nessun layer proxy LiteLLM — e risolve il provider a partire dal modello selezionato o dall'ID modello con prefisso del provider. Tutti i cataloghi di provider configurati sono unificati in un unico elenco ricercabile nella WebUI.
+## Provider supportati
+
+ShibaClaw usa adattatori specifici per provider ed endpoint compatibili con OpenAI, senza un proxy LiteLLM. Determina il provider dal modello selezionato o da un ID modello con prefisso del provider. I cataloghi dei provider configurati vengono visualizzati nella WebUI; il [registro dei provider](shibaclaw/thinkers/registry.py) è la fonte di riferimento per le route supportate.
 
 **Chiave API**
 
 | Provider | Variabile d'ambiente |
 |---|---|
 | OpenAI | `OPENAI_API_KEY` |
-| Anthropic | `ANTHROPIC_API_KEY` |
+| Anthropic | `ANTHROPIC_API_KEY` — consulta l'[attuale limitazione dell'autenticazione](docs/integrations/CLAUDE.md) (in inglese) |
 | DeepSeek | `DEEPSEEK_API_KEY` |
 | Google Gemini | `GEMINI_API_KEY`¹ |
 | Groq | `GROQ_API_KEY` |
@@ -184,41 +160,26 @@ ShibaClaw utilizza SDK nativi — nessun layer proxy LiteLLM — e risolve il pr
 | Zhipu AI | `ZAI_API_KEY` |
 | DashScope | `DASHSCOPE_API_KEY` |
 
-¹ È sufficiente impostare `GEMINI_API_KEY` — l'endpoint compatibile con OpenAI è già preconfigurato.
+¹ È sufficiente impostare `GEMINI_API_KEY`: l'endpoint compatibile con OpenAI è preconfigurato.
 
-**Gateway / proxy** — OpenRouter, AiHubMix, SiliconFlow, VolcEngine, BytePlus, rilevati automaticamente dal prefisso della chiave o da `api_base`.
+**Gateway / proxy** — OpenRouter, AiHubMix, SiliconFlow, VolcEngine, BytePlus, rilevati automaticamente in base al prefisso della chiave o ad `api_base`.
 
-**Locale** — Ollama, LM Studio, llama.cpp, vLLM o qualsiasi endpoint compatibile con OpenAI.
+**Locali** — Ollama, LM Studio, llama.cpp, vLLM o qualsiasi endpoint compatibile con OpenAI.
 
 > [!NOTE]
-> In Docker, `localhost` punta all'interno del container. Per raggiungere un server locale in esecuzione sull'host (LM Studio, Ollama), usa `http://host.docker.internal:PORT` su Windows/macOS oppure `http://172.17.0.1:PORT` su Linux nativo.
+> In Docker, `localhost` punta all'interno del container. Su Docker Desktop, usa `host.docker.internal` per raggiungere un server di modelli sull'host; Linux nativo richiede un indirizzo host raggiungibile o una mappatura host-gateway. Consulta le [istruzioni di rete per Ollama](docs/integrations/OLLAMA.md#docker-or-another-host) (in inglese), inclusa la base API `/v1` richiesta.
 
-**OAuth**
+**Connessioni degli account** — disponibilità e utilizzi consentiti dipendono dalle condizioni attuali di ciascun provider e dal tuo account.
 
 | Provider | Flusso | Configurazione |
 |----------|--------|----------------|
-| OpenRouter | Flusso browser PKCE, memorizza la chiave API restituita nella configurazione del provider | Impostazioni WebUI |
-| GitHub Copilot | Flusso device, refresh automatico del token | `shibaclaw provider login github-copilot` o Impostazioni WebUI |
-| OpenAI Codex | Flusso browser PKCE | `shibaclaw provider login openai-codex` o Impostazioni WebUI |
-| Claude | Flusso browser PKCE con inserimento del codice di autorizzazione, tramite abbonamento Claude | Impostazioni WebUI |
-| Google Gemini CLI | Flusso browser PKCE, richiede le variabili d'ambiente `SHIBACLAW_GEMINI_OAUTH_CLIENT_ID` e `SHIBACLAW_GEMINI_OAUTH_CLIENT_SECRET`. **Nota:** Integrazione di terze parti non ufficiale; Google potrebbe applicare restrizioni sull'account. Usa un account dedicato se questo è un problema. | Impostazioni WebUI |
+| OpenRouter | Flusso browser PKCE; la chiave API restituita viene salvata nel vault delle credenziali | [Guida alla configurazione](docs/integrations/OPENROUTER.md) (in inglese) |
+| GitHub Copilot | Flusso device con aggiornamento del token | [Configurazione tramite CLI e WebUI](docs/integrations/GITHUB_COPILOT.md) (in inglese) |
+| OpenAI Codex | Flusso browser PKCE | [Configurazione tramite CLI e WebUI](docs/integrations/OPENAI_CODEX.md) (in inglese) |
+| Claude | Percorso di compatibilità OAuth per abbonamenti esistenti; si applicano le restrizioni del provider | [Requisiti e avvertenze](docs/integrations/CLAUDE.md) (in inglese) |
+| Google Gemini CLI | Flusso browser PKCE, richiede le variabili d'ambiente `SHIBACLAW_GEMINI_OAUTH_CLIENT_ID` e `SHIBACLAW_GEMINI_OAUTH_CLIENT_SECRET`. **Nota:** integrazione non ufficiale di terze parti; Google potrebbe applicare restrizioni all'account. Se questo aspetto ti preoccupa, usa un account separato. | Impostazioni WebUI |
 
-Per OpenRouter, il callback riutilizza l'URL e la porta attuali della WebUI come impostazione predefinita, per cui `http://localhost:3000` non è una porta dedicata esclusivamente a OAuth. Se esponi la WebUI dietro un reverse proxy o necessiti di un'origine pubblica di callback differente, imposta `SHIBACLAW_OPENROUTER_CALLBACK_BASE_URL=https://tuo-host-webui-pubblico` prima di avviare il server.
-
-### 💡 Consiglio Pro: Modelli convenienti e di fascia alta
-
-ShibaClaw offre prestazioni straordinarie anche senza spendere per le API:
-- **Modelli Free/Open:** Consigliamo vivamente di usare **OpenRouter** per accedere a potenti modelli gratuiti come `nvidia/nemotron-3-super-120b-a12b:free` o `gemma-4-31b-it:free`.
-- **Premium illimitato:** Usando l'integrazione OAuth con **GitHub Copilot**, ottieni l'accesso a modelli di fascia alta come `raptor` (`oswe-vscode-prime`) a costo zero, ottenendo di fatto richieste illimitate.
-
-***
-
-## 📊 Confronto con altre soluzioni (Security-First)
-
-> [!NOTE]
-> Il callback OAuth di OpenRouter riutilizza l'URL e la porta attuali della WebUI. Dietro un reverse proxy, imposta `SHIBACLAW_OPENROUTER_CALLBACK_BASE_URL` prima di avviare il server.
-
-Per un utilizzo a costo zero, sia il piano gratuito di OpenRouter (ad es. `nvidia/nemotron-3-super-120b-a12b:free`) sia l'integrazione OAuth di GitHub Copilot (accesso illimitato a modelli come `raptor`) funzionano egregiamente senza richiedere una chiave API a pagamento.
+Le guide alle integrazioni illustrano URL di callback, rete Docker, limiti degli account e risoluzione dei problemi. Una connessione riuscita non implica richieste illimitate né l'accesso a tutti i modelli.
 
 ## Architettura
 
@@ -230,27 +191,26 @@ Per un utilizzo a costo zero, sia il piano gratuito di OpenRouter (ad es. `nvidi
 
 | Servizio | Ruolo | Porta predefinita |
 |---|---|---|
-| `shibaclaw-gateway` | Core loop dell'agente, message bus, integrazioni canali | 19999 (HTTP) · 19998 (WS) |
-| `shibaclaw-web` | WebUI (Starlette + WebSocket), servizio di automazione | 3000 |
+| `shibaclaw-gateway` | Loop principale dell'agente, bus dei messaggi, integrazioni dei canali e automazioni | 19999 (HTTP) · 19998 (WS) |
+| `shibaclaw-web` | WebUI (Starlette + WebSocket), proxy verso il gateway | 3000 |
 
-Entrambi condividono il volume `~/.shibaclaw/` (configurazione, workspace, memoria, job di automazione, cache multimediale). Il comando `shibaclaw web` da solo esegue agente + WebUI + automazioni in un unico processo, senza necessità del container gateway.
+Entrambi montano la directory dati `./.shibaclaw/` dell'host in `/root/.shibaclaw` per configurazione, workspace, memoria, attività di automazione e contenuti multimediali. Al di fuori di Docker, `shibaclaw web --with-gateway` avvia il gateway come processo in background gestito. `shibaclaw web` da solo richiede un gateway in esecuzione.
 
-**Stack** — Uvicorn/Starlette (ASGI), WebSocket nativi, frontend in vanilla JS + Marked.js + Highlight.js, sessioni append-only in formato JSONL.
+**Stack** — Uvicorn/Starlette (ASGI), WebSocket nativi, frontend in JavaScript standard + Marked.js + Highlight.js, sessioni JSONL append-only.
 
-**Consumo risorse** — ~120 MB in idle / ~350 MB di picco per componente (gateway, WebUI). Docker Compose limita ogni container a 512 MB con 256 MB di memoria riservata; l'output dei tool viene inviato in streaming con buffer limitati per evitare che comandi a lunga durata saturino la memoria.
+**Limiti dei container** — il file Compose fornito imposta per il gateway un limite di 512 MB e una riserva di 256 MB, e per la WebUI un limite di 128 MB e una riserva di 64 MB. Si tratta di limiti di configurazione, non di requisiti di memoria misurati; RAG e i server di modelli locali richiedono una pianificazione separata della capacità.
 
 ## Riferimento CLI
 
 ```bash
-shibaclaw web               # Avvia la WebUI (agente + automazioni in-process)
-shibaclaw gateway           # Avvia solo il gateway (per architettura Docker separata)
+shibaclaw web               # Avvia la WebUI; richiede un gateway in esecuzione
+shibaclaw gateway           # Avvia solo il gateway (per l'architettura Docker separata)
 shibaclaw onboard           # Procedura guidata di configurazione iniziale via CLI
-shibaclaw agent -m "Ciao"   # Messaggio one-shot da terminale
+shibaclaw agent "Hello"     # Messaggio singolo dal terminale
 shibaclaw agent             # REPL interattivo con cronologia
-shibaclaw status            # Verifica stato provider, workspace e salute OAuth
-shibaclaw print-token       # Mostra il token di autenticazione WebUI
+shibaclaw status            # Verifica lo stato di provider, workspace e OAuth
 shibaclaw channels status   # Elenca i canali abilitati
-shibaclaw provider login <p># Login OAuth (github-copilot, openai-codex)
+shibaclaw provider login <p># Accesso OAuth (github-copilot, openai-codex)
 shibaclaw desktop           # Avvia l'app desktop per Windows
 ```
 
@@ -258,54 +218,92 @@ shibaclaw desktop           # Avvia l'app desktop per Windows
 
 | Canale | Tipo | Note |
 |---|---|---|
-| WebUI | Integrato | Interfaccia primaria, accesso completo a tutte le funzionalità |
+| WebUI | Integrato | Interfaccia principale, accesso a tutte le funzionalità |
 | Discord | Bot | Embed avanzati, comandi slash, allegati |
-| Telegram | Bot | Tastiere inline, file multimediali, markup risposte |
+| Telegram | Bot | Tastiere inline, contenuti multimediali, markup per le risposte |
 | WhatsApp | Plugin | Tramite WhatsApp Web |
-| Slack | Bot | Block kit, thread, menzioni dell'app |
+| Slack | Bot | Block Kit, thread, menzioni dell'app |
 | DingTalk | Bot | Messaggistica aziendale |
-| Feishu/Lark | Bot | Schede ricche, elementi interattivi |
+| Feishu/Lark | Bot | Schede avanzate, elementi interattivi |
 | QQ | Bot | Messaggi di gruppo e privati |
-| WeCom | Bot | Comunicazione aziendale |
-| Matrix | Bot | Decentralizzato, crittografia end-to-end (E2E) |
+| WeCom | Bot | Comunicazione sul posto di lavoro |
+| Matrix | Bot | Decentralizzato, crittografia E2E |
 | MoChat | Bot | Ecosistema WeChat |
 
-Ciascun canale è configurabile indipendentemente nelle Impostazioni della WebUI e supporta il ricaricamento a caldo (hot-reload) alle modifiche della configurazione.
+Ogni canale viene configurato in modo indipendente nelle Impostazioni della WebUI e supporta il ricaricamento immediato in caso di modifiche alla configurazione.
 
-## Sistema di Plugin
+## Sistema di plugin
 
-ShibaClaw individua i plugin tramite gli entry point di Python:
+ShibaClaw rileva i plugin tramite gli entry point Python:
 
-- **Plugin di canale** — implementano `BaseChannel`, rilevabili tramite `shibaclaw.integrations`
-- **Plugin TTS** — implementano `BaseTTS`, rilevabili tramite `shibaclaw.tts`
+- **Plugin per canali** — implementano `BaseChannel` e sono rilevabili tramite `shibaclaw.integrations`
+- **Plugin TTS** — implementano `BaseTTS` e sono rilevabili tramite `shibaclaw.tts`
 
-Integrati nativamente: `shibaclaw-channel-whatsapp` (WhatsApp Web) e `shibaclaw-tts-supertonic` (sintesi vocale ONNX offline e gratuita, 31 lingue). Installa o rimuovi i plugin da Impostazioni WebUI > Plugin, con supporto a hot-reload e blocco delle versioni. Consulta [`docs/PLUGINS_DEVELOPMENT_GUIDE.md`](./docs/PLUGINS_DEVELOPMENT_GUIDE.md) per crearne uno personalizzato.
+Progetti di plugin inclusi: `shibaclaw-channel-whatsapp` (WhatsApp Web) e `shibaclaw-tts-supertonic` (sintesi vocale locale mediante Supertonic e ONNX Runtime). Gestisci l'installazione dei plugin in Impostazioni WebUI > Plugin. Consulta la [guida allo sviluppo dei plugin](docs/PLUGINS_DEVELOPMENT_GUIDE.md) (in inglese) per crearne uno.
 
-## Sintesi Vocale (TTS)
+## Sintesi vocale
 
-Il motore Supertonic integrato funziona offline su ONNX (nessuna dipendenza da PyTorch, solo CPU), supporta 31 lingue con profili voce `F1`/`M1` e velocità regolabile, riproducendo l'audio tramite un widget integrato nel browser. Abilitalo in Impostazioni WebUI > TTS.
+Il plugin Supertonic sintetizza la voce localmente e scarica gli asset del proprio modello al primo utilizzo. Seleziona motore, voce e lingua nelle impostazioni audio della WebUI. Le voci e le lingue disponibili dipendono dal modello Supertonic installato; consulta l'[implementazione del plugin](plugins/shibaclaw-tts-supertonic/shibaclaw_tts_supertonic/engine.py).
 
-## Automazione e Pianificazione
+## Automazione e pianificazione
 
-I task in background vengono eseguiti secondo pianificazioni in stile cron o trigger guidati da eventi (messaggi, webhook, eventi di sistema), in sessioni isolate che non inquinano la cronologia della chat. Gestisci, monitora e consulta i log dal pannello Automazioni; i job persistono anche tra i riavvii grazie allo storage JSONL.
+Pianifica attività una tantum, a intervalli o cron, oppure usa attività heartbeat che leggono un file di attività e decidono se intervenire. Gestisci le attività nel pannello Automazioni; definizioni e stato sono conservati in `automation.json`. I requisiti di approvazione e le destinazioni di consegna vengono configurati per ogni attività. Consulta la [skill di automazione](shibaclaw/skills/automation/SKILL.md) (in inglese) per esempi di automazione dei flussi di lavoro.
 
-## Base di Conoscenza (RAG)
+## Base di conoscenza (RAG)
 
-Retrieval-Augmented Generation locale e incentrata sulla privacy: organizza i documenti in collezioni denominate (PDF, CSV, HTML, TXT, Markdown), carica i file tramite trascinamento (drag-and-drop) ed effettua ricerche con un indice FAISS basato sugli embedding `all-MiniLM-L6-v2`. L'agente può invocare `knowledge_search` durante la conversazione, oppure puoi interrogare direttamente una collezione specifica con `@kb:nome`. Si tratta di una dipendenza opzionale — installabile con `pip install shibaclaw[rag]`.
+Organizza i documenti in raccolte denominate (PDF, CSV, HTML, TXT, Markdown), caricali tramite la WebUI ed esegui ricerche in un indice FAISS. L'agente può chiamare `knowledge_search` oppure puoi selezionare una raccolta con `@kb:nome`.
 
-## Risoluzione dei Problemi
+Installa lo stack opzionale per i documenti con `pip install shibaclaw[rag]`. Per gli embedding locali, usa `pip install "shibaclaw[rag-local]"`; il modello locale predefinito è `all-MiniLM-L6-v2` e richiede un download iniziale. I provider di embedding cloud richiedono una configurazione e inviano il contenuto dei documenti a tale provider.
 
-| Problema | Soluzione |
+## Risoluzione dei problemi
+
+| Problema | Soluzione suggerita |
 |---|---|
 | Controllo generale dello stato | `shibaclaw status` |
 | Log dei container | `docker logs shibaclaw-gateway` / `docker logs shibaclaw-web` |
-| La WebUI non si connette | Controlla il token con `shibaclaw print-token`, verifica il binding della porta |
-| Errori del provider | `shibaclaw status` mostra la chiave API e lo stato OAuth |
-| Accesso non riuscito dopo aggiornamento da v0.9.5 | Esegui `shibaclaw reset-admin` |
-| Politica di sicurezza | [`SECURITY.md`](./SECURITY.md) |
+| La WebUI non si connette | Verifica l'associazione della porta, quindi accedi di nuovo; il primo avvio richiede la creazione di un account amministratore |
+| Errori del provider | `shibaclaw status` mostra lo stato della chiave API e di OAuth |
+| L'accesso non riesce dopo l'aggiornamento dalla v0.9.5 | Esegui `shibaclaw reset-admin` |
+| Politica di sicurezza | [`SECURITY.md`](./SECURITY.md) (in inglese) |
 
 ---
 
-<p align="center">
-Consulta <a href="./CONTRIBUTING.md">CONTRIBUTING.md</a> per contribuire e <a href="./CHANGELOG.md">CHANGELOG.md</a> per la cronologia delle versioni.
-</p>
+## Documentazione e contributi
+
+Inizia dall'[indice della documentazione](docs/README.md) (in inglese), dal [riferimento API](docs/API_REFERENCE.md) (in inglese) o dalla [guida al codice DeepWiki](https://deepwiki.com/RikyZ90/ShibaClaw) (in inglese). Per contribuire, leggi [CONTRIBUTING.md](CONTRIBUTING.md) (in inglese) e le [idee per contribuire](docs/CONTRIBUTING_IDEAS.md) (in inglese), che comprendono documentazione, integrazioni, interfaccia utente e test.
+
+ShibaClaw è distribuito con licenza [Apache 2.0](LICENSE).
+
+## Novità
+
+<details open>
+<summary><b>v1.1.3 — 2026-10-27</b></summary>
+
+- **Endpoint dei provider** — configura più endpoint con nomi indipendenti, inclusi server locali senza chiavi API; salva e abilita ogni endpoint separatamente.
+- **Selezione del modello** — trova gli endpoint nella chat e nelle impostazioni dell'Agente, inserisci ID modello personalizzati e ripristina il modello predefinito di una chat.
+- **Affidabilità dell'automazione** — conserva approvazioni, impostazioni di consegna e istruzioni delle attività durante la pianificazione, la modifica e l'eliminazione delle attività.
+
+</details>
+
+<details>
+<summary><b>v1.1.2 — 2026-10-25</b></summary>
+
+- **Correzioni di sicurezza** — richiede versioni corrette di `filelock` e `pypdf` per il supporto RAG opzionale e aggiorna la dipendenza `setuptools` bloccata.
+- **Delega affidabile e verifiche del progetto** — le attività in background mantengono il proprio stato dopo la riconnessione della chat, distinguono l'esecuzione dalla verifica opzionale del progetto e mostrano codici di uscita reali, log limitati e durata dei controlli. Consulta la [verifica del progetto](docs/PROJECT_VERIFICATION.md) (in inglese) per la configurazione.
+- **Rendering della chat** — ripristina accuratamente le risposte finali e i messaggi persi, mantiene intatto l'input attivo quando arriva un risultato in background e mostra in modo sicuro i dettagli delle attività su desktop e dispositivi mobili.
+- **Installazione di Windows** — il comando PowerShell scarica il setup per utente, ne verifica lo SHA256 e lo avvia. Durante il primo avvio, la finestra nativa rimane reattiva mentre viene avviato il servizio locale.
+
+</details>
+
+<details>
+<summary><b>v1.0.6 — 2026-10-16</b></summary>
+
+- **Design v1.0.3, miglioramenti del runtime reintegrati** — mantiene il design originale dell'interfaccia v1.0.3 e reintegra miglioramenti e correzioni non UI di v1.0.4/v1.0.5: affidabilità del runtime, retry e cataloghi dei provider, OAuth in abbonamento, automazioni, subagenti e auto-evoluzione opzionale. Restano le protezioni della privacy, la verifica esatta dell'host del catalogo Gemini e gli aggiornamenti di sicurezza delle dipendenze. Il successivo redesign dell'interfaccia non è incluso.
+- **Correzioni mirate dell'interfaccia** — mantiene raggiungibili cronologia e comandi della barra laterale e sposta Impostazioni nel footer compatto. Il badge di utilizzo del contesto è l'unico pulsante accessibile per il contesto. Desktop e telefoni più larghi usano una sola barra del compositore; sui telefoni stretti ci sono due righe con comandi touch da 44px, nomi dei modelli su una riga e contesto in percentuale. I menu di modello, ragionamento e raccolta condividono il tema, seguono i pulsanti e restano entro lo schermo.
+- **Schede di login in abbonamento ripristinate** — in Impostazioni tornano le schede Claude e Google Gemini, con inserimento del codice e stato della connessione. Gemini richiede ancora la configurazione sul server di `SHIBACLAW_GEMINI_OAUTH_CLIENT_ID` e `SHIBACLAW_GEMINI_OAUTH_CLIENT_SECRET`. L'accesso OAuth reale non è stato verificato per questa versione.
+- **Pannello Evolution ripristinato** — ripristina l'accesso al pannello di stato Evolution, in sola lettura, mantenendo lo stile dell'interfaccia.
+- **Funzioni Library ripristinate** — ripristina il grafo delle relazioni tra profili e i dettagli dei profili, insieme ai documenti modificabili You e People, mantenendo il design originale. Library usa una sola barra compatta, con un selettore delle sezioni sugli schermi stretti. La navigazione laterale usa icone compatte con nomi in overlay e etichette sempre visibili sugli schermi touch.
+
+</details>
+
+Consulta il [changelog](CHANGELOG.md) per la cronologia completa delle versioni e le [release di GitHub](https://github.com/RikyZ90/ShibaClaw/releases) per i download (in inglese).
