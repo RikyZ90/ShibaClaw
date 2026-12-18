@@ -143,12 +143,12 @@ def test_accepts_sampling_params(model, expected):
     ],
 )
 def test_apply_thinking_kwargs_uses_budget_for_earlier_models(model):
-    kwargs = {"max_tokens": 4096, "temperature": 0.2}
+    kwargs = {"max_tokens": 20000, "temperature": 0.2}
 
     anthropic_provider._apply_thinking_kwargs(model, "high", kwargs)
 
     assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": 16384}
-    assert kwargs["max_tokens"] == 20480
+    assert kwargs["max_tokens"] == 20000
     assert "output_config" not in kwargs
     assert "temperature" not in kwargs
 
@@ -172,7 +172,7 @@ def test_apply_thinking_kwargs_uses_adaptive_for_newer_models(model):
     assert kwargs["thinking"] == {"type": "adaptive"}
     expected_effort = "high" if model == "claude-opus-4-6" else "xhigh"
     assert kwargs["output_config"] == {"effort": expected_effort}
-    assert kwargs["max_tokens"] == 16000
+    assert kwargs["max_tokens"] == 4096
     assert "temperature" not in kwargs
 
 
@@ -195,12 +195,12 @@ def test_apply_thinking_kwargs_defaults_invalid_adaptive_effort_to_medium():
 
 @pytest.mark.parametrize("effort", ["xhigh", "max"])
 def test_apply_thinking_kwargs_maps_top_efforts_to_high_budget(effort):
-    kwargs = {"max_tokens": 4096, "temperature": 0.2}
+    kwargs = {"max_tokens": 20000, "temperature": 0.2}
 
     anthropic_provider._apply_thinking_kwargs("claude-4", effort, kwargs)
 
     assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": 16384}
-    assert kwargs["max_tokens"] == 20480
+    assert kwargs["max_tokens"] == 20000
 
 
 @pytest.mark.parametrize("effort", ["none", "OFF", "Disabled"])
@@ -323,9 +323,7 @@ def test_convert_messages_falls_back_when_content_block_tool_ids_do_not_match(mo
         {
             "role": "assistant",
             "content": "Result",
-            "thinking_blocks": [
-                {"type": "thinking", "text": "signed thought", "signature": "sig"}
-            ],
+            "thinking_blocks": [{"type": "thinking", "text": "signed thought", "signature": "sig"}],
             "tool_calls": [
                 {"id": "tool-current", "function": {"name": "lookup", "arguments": {"q": "y"}}}
             ],
@@ -375,6 +373,7 @@ async def test_chat_sends_adaptive_thinking_kwargs(monkeypatch):
     await thinker.chat(
         [{"role": "user", "content": "Hello"}],
         model="claude-opus-4-6",
+        max_tokens=8192,
         temperature=0.2,
         reasoning_effort="high",
     )
@@ -382,7 +381,7 @@ async def test_chat_sends_adaptive_thinking_kwargs(monkeypatch):
     kwargs = thinker._client.messages.create.await_args.kwargs
     assert kwargs["thinking"] == {"type": "adaptive"}
     assert kwargs["output_config"] == {"effort": "high"}
-    assert kwargs["max_tokens"] == 16000
+    assert kwargs["max_tokens"] == 8192
     assert "temperature" not in kwargs
 
 
@@ -395,6 +394,7 @@ async def test_chat_streaming_sends_adaptive_thinking_kwargs(monkeypatch):
     await thinker.chat_streaming(
         [{"role": "user", "content": "Hello"}],
         model="claude-sonnet-5-5",
+        max_tokens=2000,
         temperature=0.2,
         reasoning_effort="max",
     )
@@ -402,8 +402,70 @@ async def test_chat_streaming_sends_adaptive_thinking_kwargs(monkeypatch):
     kwargs = thinker._client.messages.stream.call_args.kwargs
     assert kwargs["thinking"] == {"type": "adaptive"}
     assert kwargs["output_config"] == {"effort": "max"}
-    assert kwargs["max_tokens"] == 16000
+    assert kwargs["max_tokens"] == 2000
     assert "temperature" not in kwargs
+
+
+@pytest.mark.asyncio
+async def test_chat_sends_fitting_budget_thinking_without_raising_cap(monkeypatch):
+    thinker = _thinker(monkeypatch)
+
+    await thinker.chat(
+        [{"role": "user", "content": "Hello"}],
+        model="claude-sonnet-4-5",
+        max_tokens=3000,
+        reasoning_effort="low",
+    )
+
+    kwargs = thinker._client.messages.create.await_args.kwargs
+    assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": 2048}
+    assert kwargs["max_tokens"] == 3000
+
+
+@pytest.mark.asyncio
+async def test_chat_streaming_sends_fitting_budget_thinking_without_raising_cap(monkeypatch):
+    thinker = _thinker(monkeypatch)
+    stream = _FakeStream()
+    thinker._client.messages.stream = Mock(return_value=stream)
+
+    await thinker.chat_streaming(
+        [{"role": "user", "content": "Hello"}],
+        model="claude-sonnet-4-5",
+        max_tokens=3000,
+        reasoning_effort="low",
+    )
+
+    kwargs = thinker._client.messages.stream.call_args.kwargs
+    assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": 2048}
+    assert kwargs["max_tokens"] == 3000
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method_name", ["chat", "chat_streaming"])
+@pytest.mark.parametrize(
+    ("max_tokens", "reasoning_effort", "error_text"),
+    [
+        (2000, "high", "requires a 16384-token thinking budget"),
+        (1024, "low", "requires max_tokens greater than 1024"),
+    ],
+)
+async def test_budget_thinking_returns_error_when_cap_cannot_hold_budget(
+    monkeypatch, method_name, max_tokens, reasoning_effort, error_text
+):
+    thinker = _thinker(monkeypatch)
+    thinker._client.messages.stream = Mock()
+
+    response = await getattr(thinker, method_name)(
+        [{"role": "user", "content": "Hello"}],
+        model="claude-sonnet-4-5",
+        max_tokens=max_tokens,
+        reasoning_effort=reasoning_effort,
+    )
+
+    assert response.finish_reason == "error"
+    assert error_text in response.content
+    assert thinker._client.messages.create.await_count == 0
+    thinker._client.messages.stream.assert_not_called()
 
 
 @pytest.mark.asyncio

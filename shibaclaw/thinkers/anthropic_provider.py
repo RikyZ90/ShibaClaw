@@ -72,8 +72,19 @@ def _apply_thinking_kwargs(
             "max": 16384,
         }
         budget = budget_map.get(effort, 4096)
+        max_tokens = kwargs.get("max_tokens", 4096)
+        if max_tokens <= 1024:
+            raise ValueError(
+                "Anthropic budget thinking requires max_tokens greater than 1024 "
+                f"(got {max_tokens})"
+            )
+        if budget >= max_tokens:
+            raise ValueError(
+                f"Anthropic reasoning_effort={effort!r} requires a {budget}-token "
+                f"thinking budget below max_tokens={max_tokens}; increase max_tokens "
+                "or lower reasoning_effort"
+            )
         kwargs["thinking"] = {"type": "enabled", "budget_tokens": budget}
-        kwargs["max_tokens"] = max(kwargs.get("max_tokens", 4096), budget + 4096)
     elif mode == "adaptive":
         if effort not in {"low", "medium", "high", "xhigh", "max"}:
             effort = "medium"
@@ -82,7 +93,6 @@ def _apply_thinking_kwargs(
             effort = "high"
         kwargs["thinking"] = {"type": "adaptive"}
         kwargs["output_config"] = {"effort": effort}
-        kwargs["max_tokens"] = max(kwargs.get("max_tokens", 4096), 16000)
 
     if mode is not None:
         kwargs.pop("temperature", None)
@@ -315,9 +325,6 @@ class AnthropicThinker(Thinker):
         if _accepts_sampling_params(model):
             kwargs["temperature"] = temperature
 
-        if reasoning_effort:
-            _apply_thinking_kwargs(model, reasoning_effort, kwargs)
-
         if system_prompt:
             kwargs["system"] = [
                 {"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}
@@ -327,6 +334,8 @@ class AnthropicThinker(Thinker):
             kwargs["tools"] = self._convert_tools(tools)
 
         try:
+            if reasoning_effort:
+                _apply_thinking_kwargs(model, reasoning_effort, kwargs)
             response = await self._client.messages.create(**kwargs)
             return self._parse_response(response)
         except Exception as e:
@@ -415,9 +424,6 @@ class AnthropicThinker(Thinker):
         if _accepts_sampling_params(model):
             kwargs["temperature"] = temperature
 
-        if reasoning_effort:
-            _apply_thinking_kwargs(model, reasoning_effort, kwargs)
-
         if system_prompt:
             kwargs["system"] = [
                 {"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}
@@ -427,6 +433,8 @@ class AnthropicThinker(Thinker):
             kwargs["tools"] = self._convert_tools(tools)
 
         try:
+            if reasoning_effort:
+                _apply_thinking_kwargs(model, reasoning_effort, kwargs)
             async with self._client.messages.stream(**kwargs) as stream:
                 async for event in stream:
                     if event.type == "content_block_delta":
