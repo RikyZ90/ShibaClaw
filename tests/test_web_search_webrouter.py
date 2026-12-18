@@ -107,3 +107,52 @@ def test_real_router_supports_async_with():
     web_router = pytest.importorskip("web_router")
     assert hasattr(web_router.AsyncWebRouter, "__aenter__")
     assert hasattr(web_router.AsyncWebRouter, "__aexit__")
+
+
+@pytest.mark.asyncio
+async def test_settings_page_saves_webrouter_as_search_provider(monkeypatch, tmp_path):
+    """The WebUI's Search Provider field posts tools.web.search.provider; "webrouter" must save and reload."""
+    import json
+    from unittest.mock import AsyncMock
+
+    from starlette.requests import Request
+
+    from shibaclaw.config import loader
+    from shibaclaw.config.schema import Config
+    from shibaclaw.webui.agent_manager import agent_manager
+    from shibaclaw.webui.routers import settings
+
+    class Vault:
+        def is_setup(self):
+            return True
+
+        def get_secret(self, namespace, key):
+            return None
+
+        def set_secret(self, namespace, key, value):
+            pass
+
+        def delete_secret(self, namespace, key):
+            pass
+
+    monkeypatch.setattr("shibaclaw.security.credential_manager.get_credential_manager", lambda: Vault())
+    monkeypatch.setattr("shibaclaw.config.history.append_config_history", lambda **kwargs: None)
+    monkeypatch.setattr(agent_manager, "config", Config())
+    monkeypatch.setattr(agent_manager, "reload_config", AsyncMock())
+    path = tmp_path / "config.json"
+    monkeypatch.setattr(loader, "get_config_path", lambda: path)
+    monkeypatch.setattr(loader, "_get_cm_if_active", lambda: None)
+
+    payload = {"tools": {"web": {"search": {"provider": "webrouter", "maxResults": 5}}}}
+
+    async def receive():
+        return {"type": "http.request", "body": json.dumps(payload).encode(), "more_body": False}
+
+    request = Request({"type": "http", "method": "POST", "path": "/api/settings", "headers": [], "query_string": b""}, receive)
+    response = await settings.api_settings_post(request)
+
+    assert response.status_code == 200
+    assert agent_manager.config.tools.web.search.provider == "webrouter"
+    assert loader.load_config(path).tools.web.search.provider == "webrouter"
+    tool = WebSearchTool(config=agent_manager.config.tools.web.search)
+    assert tool.config.provider == "webrouter"
