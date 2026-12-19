@@ -274,7 +274,7 @@ async def test_anthropic_checkpoint_resume_strips_old_format_blocks(tmp_path: Pa
 
 
 @pytest.mark.parametrize(
-    "invalid_messages",
+    "checkpoint_messages",
     [
         {"role": "user"},
         [None, "message", 3],
@@ -282,13 +282,13 @@ async def test_anthropic_checkpoint_resume_strips_old_format_blocks(tmp_path: Pa
     ],
 )
 @pytest.mark.asyncio
-async def test_invalid_checkpoint_starts_fresh_with_new_user_message(
-    tmp_path: Path, invalid_messages: object
+async def test_checkpoint_unusable_by_loop_starts_fresh_with_new_user_message(
+    tmp_path: Path, checkpoint_messages: object
 ):
     checkpoint_dir = tmp_path / "memory" / "checkpoints"
     checkpoint_dir.mkdir(parents=True)
     (checkpoint_dir / "cli_resume.json").write_text(
-        json.dumps({"messages": invalid_messages}), encoding="utf-8"
+        json.dumps({"messages": checkpoint_messages}), encoding="utf-8"
     )
     provider = _FakeAnthropicProvider(
         [LLMResponse(content="fresh response", finish_reason="end_turn")]

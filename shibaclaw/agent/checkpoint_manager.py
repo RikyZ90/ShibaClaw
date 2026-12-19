@@ -82,8 +82,6 @@ class CheckpointManager:
             messages = [message for message in messages if isinstance(message, dict)]
             if not messages:
                 return None
-            if messages[0].get("role") != "system":
-                return None
             for message in messages:
                 message.pop("content_blocks", None)
                 if message.get("role") == "assistant":

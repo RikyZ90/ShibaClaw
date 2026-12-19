@@ -833,6 +833,8 @@ class ShibaBrain:
         if private and session_key:
             checkpoint_mgr.delete_checkpoint(session_key)
         checkpoint = None if private or not session_key else checkpoint_mgr.load_checkpoint(session_key)
+        if checkpoint and checkpoint[0][0].get("role") != "system":
+            checkpoint = None
         if checkpoint:
             messages, _saved_iteration, _checkpoint_meta = checkpoint
             fresh = next((item for item in reversed(initial_messages) if item.get("role") == "user"), None)

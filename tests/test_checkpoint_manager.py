@@ -105,15 +105,19 @@ def test_checkpoint_manager_rejects_messages_empty_after_filtering(tmp_path: Pat
     assert mgr.load_checkpoint("invalid") is None
 
 
-def test_checkpoint_manager_rejects_checkpoint_without_leading_system_message(tmp_path: Path):
+def test_checkpoint_manager_loads_checkpoint_without_leading_system_message(tmp_path: Path):
     mgr = CheckpointManager(tmp_path)
     _write_checkpoint(
         tmp_path,
-        "invalid",
+        "user-first",
         {"messages": [None, {"role": "user", "content": "go"}]},
     )
 
-    assert mgr.load_checkpoint("invalid") is None
+    assert mgr.load_checkpoint("user-first") == (
+        [{"role": "user", "content": "go"}],
+        0,
+        {},
+    )
 
 
 def test_checkpoint_manager_sanitizes_loaded_checkpoint(tmp_path: Path):
