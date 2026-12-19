@@ -12,7 +12,11 @@
       "runtime_type": "mcp_remote",
       "trust_level": "verified",
       "version": "1.2.0",
-      "capabilities": ["Gmail", "Google Calendar", "Google Drive"],
+      "capabilities": [
+        "Gmail",
+        "Google Calendar",
+        "Google Drive"
+      ],
       "auth": {
         "type": "oauth2",
         "auth_url": "https://accounts.google.com/o/oauth2/v2/auth",
@@ -37,7 +41,7 @@
             "label": "Google Client Secret",
             "type": "password",
             "required": true,
-            "placeholder": "••••••••••••••••",
+            "placeholder": "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022",
             "help_text": "OAuth 2.0 Client Secret from Google Cloud Console"
           }
         ]
@@ -57,7 +61,12 @@
       "runtime_type": "mcp_remote",
       "trust_level": "official",
       "version": "1.4.0",
-      "capabilities": ["Repositories", "Issues", "Pull Requests", "Code Search"],
+      "capabilities": [
+        "Repositories",
+        "Issues",
+        "Pull Requests",
+        "Code Search"
+      ],
       "auth": {
         "type": "api_key",
         "fields": [
@@ -66,7 +75,7 @@
             "label": "GitHub Personal Access Token",
             "type": "password",
             "required": true,
-            "placeholder": "ghp_••••••••••••••••••••••••••••••••••••",
+            "placeholder": "ghp_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022",
             "help_text": "Token with repo and read:org permissions"
           }
         ]
@@ -86,7 +95,11 @@
       "runtime_type": "mcp_remote",
       "trust_level": "verified",
       "version": "1.1.0",
-      "capabilities": ["Pages", "Databases", "Workspace Search"],
+      "capabilities": [
+        "Pages",
+        "Databases",
+        "Workspace Search"
+      ],
       "auth": {
         "type": "api_key",
         "fields": [
@@ -95,7 +108,7 @@
             "label": "Notion Integration Secret",
             "type": "password",
             "required": true,
-            "placeholder": "secret_••••••••••••••••••••••••••••••••••••",
+            "placeholder": "secret_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022",
             "help_text": "Internal Integration Secret from Notion Developers portal"
           }
         ]
@@ -115,7 +128,11 @@
       "runtime_type": "mcp_local",
       "trust_level": "official",
       "version": "0.6.2",
-      "capabilities": ["Query execution", "Schema inspection", "Table analysis"],
+      "capabilities": [
+        "Query execution",
+        "Schema inspection",
+        "Table analysis"
+      ],
       "auth": {
         "type": "custom",
         "fields": [
@@ -132,7 +149,10 @@
       "mcp_config": {
         "type": "stdio",
         "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-postgres"]
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-postgres"
+        ]
       }
     },
     {
@@ -146,7 +166,11 @@
       "trust_level": "official",
       "version": "0.1.0",
       "package_name": "shibaclaw-channel-whatsapp",
-      "capabilities": ["Incoming messages", "Outgoing messages", "Media attachments"],
+      "capabilities": [
+        "Incoming messages",
+        "Outgoing messages",
+        "Media attachments"
+      ],
       "auth": {
         "type": "none"
       }
@@ -162,7 +186,11 @@
       "trust_level": "official",
       "version": "0.1.0",
       "package_name": "shibaclaw-tts-supertonic",
-      "capabilities": ["Offline voice synthesis", "Multi-voice support", "Low latency"],
+      "capabilities": [
+        "Offline voice synthesis",
+        "Multi-voice support",
+        "Low latency"
+      ],
       "auth": {
         "type": "none"
       }
@@ -178,7 +206,11 @@
       "trust_level": "official",
       "version": "1.0.0",
       "package_name": "shibaclaw-rag",
-      "capabilities": ["Document ingestion", "Semantic search", "Vector retrieval"],
+      "capabilities": [
+        "Document ingestion",
+        "Semantic search",
+        "Vector retrieval"
+      ],
       "auth": {
         "type": "none"
       }
@@ -193,7 +225,11 @@
       "runtime_type": "mcp_remote",
       "trust_level": "verified",
       "version": "1.0.5",
-      "capabilities": ["Send messages", "Channel history", "User search"],
+      "capabilities": [
+        "Send messages",
+        "Channel history",
+        "User search"
+      ],
       "auth": {
         "type": "api_key",
         "fields": [
@@ -202,7 +238,7 @@
             "label": "Slack Bot Token",
             "type": "password",
             "required": true,
-            "placeholder": "xoxb-••••••••••••-••••••••••••",
+            "placeholder": "xoxb-\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022-\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022",
             "help_text": "OAuth bot token starting with xoxb-"
           }
         ]
@@ -222,7 +258,11 @@
       "runtime_type": "mcp_remote",
       "trust_level": "verified",
       "version": "1.0.0",
-      "capabilities": ["Web search", "News search", "Local search"],
+      "capabilities": [
+        "Web search",
+        "News search",
+        "Local search"
+      ],
       "auth": {
         "type": "api_key",
         "fields": [
@@ -231,7 +271,7 @@
             "label": "Brave Search API Key",
             "type": "password",
             "required": true,
-            "placeholder": "BSA••••••••••••••••••••••••••••••••",
+            "placeholder": "BSA\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022",
             "help_text": "API key from brave.com/search/api"
           }
         ]
@@ -251,14 +291,44 @@
       "runtime_type": "mcp_local",
       "trust_level": "official",
       "version": "0.6.0",
-      "capabilities": ["Read files", "List directories", "File edits"],
+      "capabilities": [
+        "Read files",
+        "List directories",
+        "File edits"
+      ],
       "auth": {
         "type": "none"
       },
       "mcp_config": {
         "type": "stdio",
         "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-filesystem"]
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-filesystem"
+        ]
+      }
+    },
+    {
+      "id": "health-vietnam",
+      "name": "Health Vietnam",
+      "description": "Search evidence-based clinical guides, medical knowledge graph concepts, and stateless health calculators (non-diagnostic reference only; do not send identifiable PHI).",
+      "icon": "medical_services",
+      "category": "ai",
+      "source": "curated",
+      "runtime_type": "mcp_remote",
+      "trust_level": "community",
+      "version": "1.0.0",
+      "capabilities": [
+        "Medical guide search",
+        "Knowledge graph lookup",
+        "Stateless clinical calculators"
+      ],
+      "auth": {
+        "type": "none"
+      },
+      "mcp_config": {
+        "type": "streamableHttp",
+        "url": "https://healthvietnam.com/mcp"
       }
     }
   ]
