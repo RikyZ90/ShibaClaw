@@ -40,3 +40,23 @@ def test_checkpoint_manager_load_nonexistent(tmp_path: Path):
 def test_checkpoint_manager_delete_nonexistent(tmp_path: Path):
     mgr = CheckpointManager(tmp_path)
     assert not mgr.delete_checkpoint("nonexistent")
+
+
+def test_checkpoint_manager_does_not_persist_ordered_content_blocks(tmp_path: Path):
+    mgr = CheckpointManager(tmp_path)
+    messages = [
+        {"role": "user", "content": "Hello"},
+        {
+            "role": "assistant",
+            "content": None,
+            "thinking_blocks": [{"type": "thinking", "text": "t", "signature": "s"}],
+            "content_blocks": [{"type": "thinking", "thinking": "t", "signature": "s"}],
+        },
+    ]
+
+    assert mgr.save_checkpoint("ordered", messages, 1)
+    loaded_messages, _, _ = mgr.load_checkpoint("ordered")
+
+    assert "content_blocks" not in loaded_messages[1]
+    assert loaded_messages[1]["thinking_blocks"] == messages[1]["thinking_blocks"]
+    assert "content_blocks" in messages[1]

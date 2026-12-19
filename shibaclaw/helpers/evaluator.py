@@ -77,6 +77,7 @@ async def evaluate_response(
             model=model,
             max_tokens=256,
             temperature=0.0,
+            reasoning_effort=None,
             log_transient_errors=False,
         )
 

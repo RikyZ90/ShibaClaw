@@ -762,9 +762,9 @@ class ShibaBrain:
     ) -> tuple[str | None, list[str], list[dict]]:
         """Run the agent iteration loop.
 
-        The system prompt (``messages[0]``) is refreshed before every
-        LLM call so the model always sees an up-to-date timestamp,
-        channel info, and current iteration number.
+        The system prompt (``messages[0]``) is built once per turn and reused
+        for every LLM call in that turn, so replayed signed thinking keeps the
+        same conversation prefix.
         """
         from shibaclaw.agent.sandbox_ctx import reset_permission_mode
 
@@ -965,6 +965,17 @@ class ShibaBrain:
         except Exception:
             pass
 
+        live_block = self.context.build_runtime_block(
+            channel=channel,
+            chat_id=chat_id,
+            iteration=1,
+            max_iterations=self.max_iterations,
+            available_channels=self._available_channels,
+            active_kbs=active_kbs,
+            metadata=metadata,
+        )
+        stable_system_prompt = static_prompt + "\n\n---\n\n" + live_block
+
         while self.max_iterations == 0 or iteration < self.max_iterations:
             if not hard_step_cap.check_step_limit(iteration):
                 keep_checkpoint = True
@@ -1018,18 +1029,9 @@ class ShibaBrain:
             if session_key and not private:
                 checkpoint_mgr.save_checkpoint(session_key, messages, iteration, metadata)
 
-            live_block = self.context.build_runtime_block(
-                channel=channel,
-                chat_id=chat_id,
-                iteration=iteration,
-                max_iterations=self.max_iterations,
-                available_channels=self._available_channels,
-                active_kbs=active_kbs,
-                metadata=metadata,
-            )
             messages[0] = {
                 "role": "system",
-                "content": static_prompt + "\n\n---\n\n" + live_block,
+                "content": stable_system_prompt,
             }
 
             session_reasoning_effort = None
@@ -1125,6 +1127,7 @@ class ShibaBrain:
                     reasoning_content=response.reasoning_content,
                     reasoning_details=response.reasoning_details,
                     thinking_blocks=response.thinking_blocks,
+                    content_blocks=response.content_blocks,
                 )
 
                 stop_turn = False
@@ -1398,6 +1401,7 @@ class ShibaBrain:
                     reasoning_content=response.reasoning_content,
                     reasoning_details=response.reasoning_details,
                     thinking_blocks=response.thinking_blocks,
+                    content_blocks=response.content_blocks,
                 )
                 # Preserve full content (including <think>) for the UI
                 final_content = response.content
@@ -2204,6 +2208,7 @@ class ShibaBrain:
 
         for m in messages[skip:]:
             entry = dict(m)
+            entry.pop("content_blocks", None)
             role, content = entry.get("role"), entry.get("content")
             if role == "assistant" and not content and not entry.get("tool_calls"):
                 continue

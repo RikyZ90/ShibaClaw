@@ -166,3 +166,18 @@ def test_save_turn_cleans_steering_prefix():
     assert len(session.messages) == 1
     assert session.messages[0]["content"] == "Stop and change direction"
 
+
+def test_save_turn_does_not_persist_content_blocks():
+    brain = object.__new__(ShibaBrain)
+    session = MagicMock()
+    session.messages = []
+    message = {
+        "role": "assistant",
+        "content": "Result",
+        "content_blocks": [{"type": "text", "text": "Result"}],
+    }
+
+    brain._save_turn(session, [message], skip=0)
+
+    assert "content_blocks" not in session.messages[0]
+    assert message["content_blocks"] == [{"type": "text", "text": "Result"}]
