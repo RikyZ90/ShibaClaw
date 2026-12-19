@@ -69,8 +69,15 @@ def _extract_reasoning_efforts(model: dict[str, Any]) -> list[str]:
     return []
 
 
-def _normalize_model_entry(provider_name: str, model: dict[str, Any]) -> dict[str, Any] | None:
-    from shibaclaw.thinkers.registry import get_model_reasoning_efforts
+def _normalize_model_entry(
+    provider_name: str,
+    model: dict[str, Any],
+    provider_type: str | None = None,
+) -> dict[str, Any] | None:
+    from shibaclaw.thinkers.registry import (
+        get_model_reasoning_api,
+        get_model_reasoning_efforts,
+    )
 
     raw_id = str((model or {}).get("id") or "").strip()
     if not raw_id:
@@ -78,8 +85,26 @@ def _normalize_model_entry(provider_name: str, model: dict[str, Any]) -> dict[st
 
     canonical_id = _canonical_model_id(provider_name, raw_id)
     name = str((model or {}).get("name") or raw_id).strip()
+    reasoning_provider = provider_type or provider_name
+    reasoning_api = get_model_reasoning_api(raw_id, reasoning_provider, tools=True)
+    fallback_efforts = get_model_reasoning_efforts(
+        raw_id,
+        reasoning_provider,
+        api=reasoning_api,
+        tools=True,
+    )
     efforts = _extract_reasoning_efforts(model)
-    efforts = efforts or get_model_reasoning_efforts(raw_id) or get_model_reasoning_efforts(canonical_id)
+    efforts = efforts or fallback_efforts or get_model_reasoning_efforts(
+        canonical_id,
+        reasoning_provider,
+        api=reasoning_api,
+        tools=True,
+    )
+
+    # The provider catalog may advertise general reasoning levels without
+    # reflecting the stricter Chat Completions + tools contract.
+    if fallback_efforts == ["none"]:
+        efforts = ["none"]
 
     if not efforts and isinstance(model, dict):
         supp = model.get("supported_parameters") or model.get("supported_params") or []
@@ -140,7 +165,7 @@ async def _fetch_provider_models(cfg, provider_name: str) -> list[dict[str, Any]
     models = await temp_provider.get_available_models()
     normalized: list[dict[str, Any]] = []
     for model in models:
-        entry = _normalize_model_entry(provider_name, model)
+        entry = _normalize_model_entry(provider_name, model, spec.name)
         if entry:
             provider_cfg = endpoint or getattr(cfg.providers, provider_name)
             entry["provider_label"] = provider_cfg.name or _provider_label(spec.name)

@@ -43,6 +43,7 @@ def _capture_chat_kwargs(
     base_url="https://example.com/v1",
     gateway=None,
     reasoning_effort=None,
+    tools=None,
 ):
     completions = _FakeCompletions()
     thinker = object.__new__(OpenAIThinker)
@@ -59,6 +60,7 @@ def _capture_chat_kwargs(
         method(
             [{"role": "user", "content": "hi"}],
             reasoning_effort=reasoning_effort,
+            tools=tools,
         )
     )
     return completions.calls[0]
@@ -228,6 +230,52 @@ def test_openai_reasoning_parameters_omit_temperature_for_none_effort(streaming)
 
     assert kwargs["reasoning_effort"] == "none"
     assert "temperature" not in kwargs
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize("reasoning_effort", [None, "high"])
+def test_luna_tool_request_normalizes_saved_effort_to_none(streaming, reasoning_effort):
+    kwargs = _capture_chat_kwargs(
+        "gpt-6-luna",
+        streaming=streaming,
+        base_url="https://api.openai.com/v1",
+        reasoning_effort=reasoning_effort,
+        tools=[{"type": "function", "function": {"name": "lookup"}}],
+    )
+
+    assert kwargs["reasoning_effort"] == "none"
+    assert kwargs["tool_choice"] == "auto"
+    assert kwargs["tools"]
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize(
+    ("model", "provider_name", "base_url", "gateway", "reasoning_effort"),
+    [
+        ("gpt-5.2", "openai", "https://api.openai.com/v1", None, "xhigh"),
+        (
+            "anthropic/claude-sonnet-4.5",
+            "openrouter",
+            "https://openrouter.ai/api/v1",
+            SimpleNamespace(is_gateway=True, strip_model_prefix=False),
+            "high",
+        ),
+    ],
+)
+def test_unrecognized_effort_is_preserved_at_request_time(
+    streaming, model, provider_name, base_url, gateway, reasoning_effort
+):
+    kwargs = _capture_chat_kwargs(
+        model,
+        streaming=streaming,
+        provider_name=provider_name,
+        base_url=base_url,
+        gateway=gateway,
+        reasoning_effort=reasoning_effort,
+        tools=[{"type": "function", "function": {"name": "lookup"}}],
+    )
+
+    assert kwargs["reasoning_effort"] == reasoning_effort
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,11 @@ from starlette.requests import Request
 from shibaclaw.config.loader import _migrate_config
 from shibaclaw.config.schema import Config
 from shibaclaw.webui.agent_manager import agent_manager
-from shibaclaw.webui.routers.settings import api_models_get, api_settings_post
+from shibaclaw.webui.routers.settings import (
+    _normalize_model_entry,
+    api_models_get,
+    api_settings_post,
+)
 
 
 def _json_request(payload: dict) -> Request:
@@ -43,6 +47,25 @@ def _get_request(path: str = "/api/models", query_string: str = "") -> Request:
         },
         receive,
     )
+
+
+def test_model_catalog_gates_luna_efforts_by_provider_tool_api():
+    advertised = {
+        "id": "gpt-6-luna",
+        "reasoning_efforts": ["low", "medium", "high"],
+    }
+
+    assert _normalize_model_entry("openai", advertised, "openai")["reasoning_efforts"] == [
+        "none"
+    ]
+    assert _normalize_model_entry("openrouter", advertised, "openrouter")[
+        "reasoning_efforts"
+    ] == ["low", "medium", "high"]
+    assert _normalize_model_entry(
+        "azure_openai",
+        {"id": "gpt-6.2-sol"},
+        "azure_openai",
+    )["reasoning_efforts"] == ["low", "medium", "high"]
 
 
 @pytest.mark.asyncio

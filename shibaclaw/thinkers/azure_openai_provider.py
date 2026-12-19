@@ -17,6 +17,7 @@ from shibaclaw.thinkers.openai_codex_provider import (
     _iter_sse,
     _map_finish_reason,
 )
+from shibaclaw.thinkers.registry import normalize_model_reasoning_effort
 
 _AZURE_MSG_KEYS = frozenset({"role", "content", "tool_calls", "tool_call_id", "name"})
 _RESPONSES_API_TOOL_DEPLOYMENTS = ("gpt-6.2-sol",)
@@ -104,6 +105,13 @@ class AzureOpenAIThinker(Thinker):
         tool_choice: str | dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Prepare the request payload with Azure OpenAI 2024-10-21 compliance."""
+        reasoning_effort = normalize_model_reasoning_effort(
+            deployment_name,
+            reasoning_effort,
+            "azure_openai",
+            api="chat_completions",
+            tools=bool(tools),
+        )
         payload: dict[str, Any] = {
             "messages": self._sanitize_request_messages(
                 self._sanitize_empty_content(messages),
@@ -162,6 +170,13 @@ class AzureOpenAIThinker(Thinker):
         stream: bool = False,
     ) -> dict[str, Any]:
         """Prepare an Azure OpenAI Responses API request."""
+        reasoning_effort = normalize_model_reasoning_effort(
+            deployment_name,
+            reasoning_effort,
+            "azure_openai",
+            api="responses",
+            tools=True,
+        )
         _, input_items = _convert_messages(messages)
         instructions = "\n\n".join(
             message["content"]

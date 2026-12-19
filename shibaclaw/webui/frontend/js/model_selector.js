@@ -321,54 +321,80 @@ function renderModelPicker(list, models, currentModelId, onSelect, query, extraI
 
 let _activeSessionReasoningEffort = null;
 
+function fallbackReasoningEfforts(modelId) {
+    if (!modelId) return [];
+    const model = findAvailableModel(modelId);
+    if (model && Array.isArray(model.reasoning_efforts)) {
+        return model.reasoning_efforts;
+    }
+    const mid = String(modelId).toLowerCase().trim();
+    const raw = mid.split("/").pop();
+    const base = raw.split(":")[0];
+    const sourceId = mid.split("/", 1)[0];
+    const source = _modelProviders.find(provider => provider.id.toLowerCase() === sourceId);
+    const provider = String(source?.provider || sourceId).toLowerCase().replaceAll("-", "_");
+
+    // 1. OpenAI o-series & Azure/OpenRouter o-deployments (o1, o3, o4)
+    if (base.startsWith("o1") || base.startsWith("o3") || base.startsWith("o4") || base.includes("-o1") || base.includes("o1-") || base.includes("-o3") || base.includes("o3-") || base.includes("-o4") || base.includes("o4-")) {
+        return ["low", "medium", "high"];
+    }
+    // 1b. GPT-5/GPT-6 names, excluding whole chat, image, pro, and search segments
+    if (/(?:^|-)gpt-[56](?:[.-]|$)/.test(base) && !/-(?:chat|pro|search|image)(?:-|\d|$)/.test(base)) {
+        if (base.includes("gpt-6-luna") && ["openai", "azure", "azure_openai"].includes(provider)) {
+            return ["none"];
+        }
+        return ["low", "medium", "high"];
+    }
+    // 2. Anthropic Claude 3.7+
+    if (base.includes("claude-3-7") || base.includes("claude-3.7") || base.includes("claude-4")) {
+        return ["low", "medium", "high"];
+    }
+    // 3. Gemini thinking models
+    if (base.includes("thinking") || base.includes("gemini-2.5") || base.includes("gemini-3")) {
+        return ["low", "medium", "high"];
+    }
+    // 4. DeepSeek R1 / Reasoner models
+    if (base.includes("deepseek-r1") || base.includes("reasoner") || base.includes("-r1") || base.includes("r1-") || raw.includes("r1:") || base === "r1") {
+        return ["low", "medium", "high"];
+    }
+    // 5. Qwen QwQ / QvQ
+    if (base.includes("qwq") || base.includes("qvq")) {
+        return ["low", "medium", "high"];
+    }
+    // 6. Grok 3 / xAI
+    if (base.includes("grok-3") || base.includes("grok-beta")) {
+        return ["low", "medium", "high"];
+    }
+    // 7. Kimi / Moonshot
+    if (base.includes("kimi-k1.5") || base.includes("kimi-k2") || (base.includes("kimi") && (base.includes("1.5") || base.includes("2")))) {
+        return ["low", "medium", "high"];
+    }
+    // 8. GLM zero
+    if (base.includes("glm-4-zero") || base.includes("glm-zero")) {
+        return ["low", "medium", "high"];
+    }
+    // 9. Generic open reasoning models & keywords
+    if (base.includes("marco-o1") || base.includes("sky-t1") || base.includes("smallthinker") || base.includes("reasoning") || base.includes("think") || base.includes("thought")) {
+        return ["low", "medium", "high"];
+    }
+
+    return [];
+}
+
 function checkModelSupportsReasoning(modelId) {
     if (!modelId) return false;
     const model = findAvailableModel(modelId);
     if (model && typeof model.supports_reasoning === "boolean") {
         return model.supports_reasoning;
     }
-    const mid = String(modelId).toLowerCase().trim();
-    const raw = mid.split("/").pop();
-    const base = raw.split(":")[0];
+    return fallbackReasoningEfforts(modelId).length > 0;
+}
 
-    // 1. OpenAI o-series & Azure/OpenRouter o-deployments (o1, o3, o4)
-    if (base.startsWith("o1") || base.startsWith("o3") || base.startsWith("o4") || base.includes("-o1") || base.includes("o1-") || base.includes("-o3") || base.includes("o3-") || base.includes("-o4") || base.includes("o4-")) {
-        return true;
-    }
-    // 2. Anthropic Claude 3.7+
-    if (base.includes("claude-3-7") || base.includes("claude-3.7") || base.includes("claude-4")) {
-        return true;
-    }
-    // 3. Gemini thinking models
-    if (base.includes("thinking") || base.includes("gemini-2.5") || base.includes("gemini-3")) {
-        return true;
-    }
-    // 4. DeepSeek R1 / Reasoner models
-    if (base.includes("deepseek-r1") || base.includes("reasoner") || base.includes("-r1") || base.includes("r1-") || raw.includes("r1:") || base === "r1") {
-        return true;
-    }
-    // 5. Qwen QwQ / QvQ
-    if (base.includes("qwq") || base.includes("qvq")) {
-        return true;
-    }
-    // 6. Grok 3 / xAI
-    if (base.includes("grok-3") || base.includes("grok-beta")) {
-        return true;
-    }
-    // 7. Kimi / Moonshot
-    if (base.includes("kimi-k1.5") || base.includes("kimi-k2") || (base.includes("kimi") && (base.includes("1.5") || base.includes("2")))) {
-        return true;
-    }
-    // 8. GLM zero
-    if (base.includes("glm-4-zero") || base.includes("glm-zero")) {
-        return true;
-    }
-    // 9. Generic open reasoning models & keywords
-    if (base.includes("marco-o1") || base.includes("sky-t1") || base.includes("smallthinker") || base.includes("reasoning") || base.includes("think") || base.includes("thought")) {
-        return true;
-    }
-
-    return false;
+function reasoningEffortForModel(modelId, reasoningEffort) {
+    if (!reasoningEffort) return null;
+    const effort = String(reasoningEffort).toLowerCase();
+    const supported = fallbackReasoningEfforts(modelId).map(value => String(value).toLowerCase());
+    return supported.includes(effort) ? effort : null;
 }
 
 function reasoningEffortLabel(effort) {
@@ -426,9 +452,9 @@ function updateReasoningSelectorDisplay(reasoningEffort = undefined, modelId = n
 function renderReasoningDropdownList(container, currentEffort, modelId = null) {
     container.innerHTML = "";
     const model = findAvailableModel(modelId || state.activeModelId);
-    const modelEfforts = model && Array.isArray(model.reasoning_efforts) && model.reasoning_efforts.length
+    const modelEfforts = model && Array.isArray(model.reasoning_efforts)
         ? model.reasoning_efforts
-        : ["low", "medium", "high"];
+        : fallbackReasoningEfforts(modelId || state.activeModelId);
     const options = [
         { value: "", label: typeof t === "function" ? t("chat.effort_default") : "Default", desc: typeof t === "function" ? t("chat.effort_default_desc") : "Use provider default effort" },
         ...modelEfforts.map(effort => ({
@@ -747,17 +773,22 @@ function setupModelSelector() {
         };
         renderModelPicker(list, models, currentModelId, async (model) => {
             try {
+                const nextReasoningEffort = reasoningEffortForModel(model.id, _activeSessionReasoningEffort);
                 if (state.sessionId) {
                     const response = await authFetch("/api/sessions/" + encodeURIComponent(state.sessionId), {
                         method: "PATCH",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ model: model.id || null })
+                        body: JSON.stringify({
+                            model: model.id || null,
+                            reasoning_effort: nextReasoningEffort,
+                        })
                     });
                     if (!response.ok) {
                         const data = await response.json().catch(() => ({}));
                         throw new Error(data.error || (typeof t === "function" ? t("chat.model_update_failed") : "Failed to update session model"));
                     }
                 }
+                _activeSessionReasoningEffort = nextReasoningEffort;
                 await updateModelSelectorDisplay(model.id);
                 menu.style.display = "none";
             } catch (error) {

@@ -9,6 +9,8 @@ Every entry writes out all fields so you can copy-paste as a template.
 """
 
 from __future__ import annotations
+
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -516,11 +518,31 @@ def find_by_name(name: str) -> ProviderSpec | None:
     return None
 
 
-def get_model_reasoning_efforts(model_id: str) -> list[str]:
+def get_model_reasoning_api(
+    model_id: str,
+    provider_name: str | None = None,
+    *,
+    tools: bool = False,
+) -> str:
+    """Return the API used for a model request by ShibaClaw."""
+    provider = (provider_name or "").lower().replace("-", "_")
+    model_name = model_id.lower().split("/")[-1]
+    if provider in {"azure", "azure_openai"} and tools and "gpt-6.2-sol" in model_name:
+        return "responses"
+    return "chat_completions"
+
+
+def get_model_reasoning_efforts(
+    model_id: str,
+    provider_name: str | None = None,
+    *,
+    api: str | None = None,
+    tools: bool = False,
+) -> list[str]:
     """Return compatible reasoning effort levels for a given model ID.
 
-    Returns ["low", "medium", "high"] if reasoning/thinking is supported,
-    or an empty list [] if unsupported.
+    Provider and API context narrow model-name fallbacks when an endpoint has
+    stricter requirements for tool calls.
     """
     if not model_id:
         return []
@@ -528,6 +550,8 @@ def get_model_reasoning_efforts(model_id: str) -> list[str]:
     mid = model_id.lower().strip()
     raw_name = mid.split("/")[-1]
     base_name = raw_name.split(":")[0]
+    provider = (provider_name or "").lower().replace("-", "_")
+    request_api = api or get_model_reasoning_api(model_id, provider, tools=tools)
 
     # 1. OpenAI o-series & Azure/OpenRouter o-deployments (o1, o3, o4)
     if (
@@ -539,6 +563,19 @@ def get_model_reasoning_efforts(model_id: str) -> list[str]:
         or "-o4" in base_name
         or "o4-" in base_name
     ):
+        return ["low", "medium", "high"]
+
+    # 1b. GPT-5/GPT-6 names, excluding whole chat, image, pro, and search segments
+    if re.search(r"(?:^|-)gpt-[56](?:[.-]|$)", base_name) and not re.search(
+        r"-(?:chat|pro|search|image)(?:-|\d|$)", base_name
+    ):
+        if (
+            "gpt-6-luna" in base_name
+            and provider in {"openai", "azure", "azure_openai"}
+            and request_api == "chat_completions"
+            and tools
+        ):
+            return ["none"]
         return ["low", "medium", "high"]
 
     # 2. Anthropic Claude 3.7+
@@ -589,3 +626,24 @@ def get_model_reasoning_efforts(model_id: str) -> list[str]:
 
     return []
 
+
+def normalize_model_reasoning_effort(
+    model_id: str,
+    reasoning_effort: str | None,
+    provider_name: str,
+    *,
+    api: str | None = None,
+    tools: bool = False,
+) -> str | None:
+    """Apply request-time effort changes required by a known endpoint contract."""
+    provider = provider_name.lower().replace("-", "_")
+    request_api = api or get_model_reasoning_api(model_id, provider, tools=tools)
+    model_name = model_id.lower().split("/")[-1].split(":")[0]
+    if (
+        "gpt-6-luna" in model_name
+        and provider in {"openai", "azure", "azure_openai"}
+        and request_api == "chat_completions"
+        and tools
+    ):
+        return "none"
+    return reasoning_effort
