@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -113,6 +114,207 @@ async def test_anthropic_tool_round_trip_preserves_signed_prefix_and_block_order
     assert "result b" in replayed_results[1]["content"][0]["content"]
     stored_tool_turn = next(message for message in history if message.get("tool_calls"))
     assert stored_tool_turn["content_blocks"] == ordered_blocks
+
+
+async def _seed_interleaved_checkpoint(tmp_path: Path):
+    ordered_blocks = [
+        {"type": "thinking", "thinking": "plan", "signature": "sig-1"},
+        {"type": "tool_use", "id": "call_1", "name": "web_search", "input": {"query": "a"}},
+        {"type": "thinking", "thinking": "refine", "signature": "sig-2"},
+        {"type": "tool_use", "id": "call_2", "name": "web_fetch", "input": {"url": "b"}},
+    ]
+    tool_response = SimpleNamespace(
+        content=[
+            SimpleNamespace(type="thinking", thinking="plan", signature="sig-1"),
+            SimpleNamespace(type="tool_use", id="call_1", name="web_search", input={"query": "a"}),
+            SimpleNamespace(type="thinking", thinking="refine", signature="sig-2"),
+            SimpleNamespace(type="tool_use", id="call_2", name="web_fetch", input={"url": "b"}),
+        ],
+        stop_reason="tool_use",
+        usage=None,
+    )
+    first_provider = _FakeAnthropicProvider([tool_response])
+    execute = AsyncMock(side_effect=["result a", "result b"])
+    tool_definitions = [
+        {"type": "function", "function": {"name": "web_search"}},
+        {"type": "function", "function": {"name": "web_fetch"}},
+    ]
+
+    first_brain = _brain(tmp_path, provider=first_provider)
+    first_brain.max_iterations = 1
+    first_brain.tools.execute = execute
+    first_brain.tools.get_definitions = MagicMock(return_value=tool_definitions)
+    first_brain.context.build_static_prompt = MagicMock(return_value="STATIC original")
+    first_brain.context.build_runtime_block = MagicMock(return_value="LIVE original")
+    first_brain._resolve_provider_for_model = MagicMock(return_value=first_provider)
+
+    await first_brain._run_agent_loop(
+        [{"role": "system", "content": "placeholder"}, {"role": "user", "content": "go"}],
+        channel="cli",
+        chat_id="direct",
+        model="claude-test",
+        session_key="cli:resume",
+        metadata={"is_allowlisted": True},
+    )
+
+    return ordered_blocks, first_provider, execute, tool_definitions
+
+
+def _assert_replayed_tool_results(messages):
+    replayed_results = [
+        message
+        for message in messages
+        if message["role"] == "user"
+        and message.get("content")
+        and message["content"][0].get("type") == "tool_result"
+    ]
+    assert [message["content"][0]["tool_use_id"] for message in replayed_results] == [
+        "call_1",
+        "call_2",
+    ]
+    assert "result a" in replayed_results[0]["content"][0]["content"]
+    assert "result b" in replayed_results[1]["content"][0]["content"]
+
+
+@pytest.mark.asyncio
+async def test_anthropic_checkpoint_resume_strips_thinking_and_keeps_tool_pairs(tmp_path: Path):
+    _ordered_blocks, first_provider, execute, tool_definitions = await _seed_interleaved_checkpoint(
+        tmp_path
+    )
+
+    resumed_provider = _FakeAnthropicProvider(
+        [LLMResponse(content="done after resume", finish_reason="end_turn")]
+    )
+    resumed_brain = _brain(tmp_path, provider=resumed_provider)
+    resumed_brain.tools.execute = execute
+    resumed_brain.tools.get_definitions = MagicMock(return_value=tool_definitions)
+    resumed_brain.context.build_static_prompt = MagicMock(return_value="STATIC original")
+    resumed_brain.context.build_runtime_block = MagicMock(return_value="LIVE original")
+    resumed_brain._resolve_provider_for_model = MagicMock(return_value=resumed_provider)
+
+    content, _, _ = await resumed_brain._run_agent_loop(
+        [{"role": "system", "content": "placeholder"}, {"role": "user", "content": "go"}],
+        channel="cli",
+        chat_id="direct",
+        model="claude-test",
+        session_key="cli:resume",
+        metadata={"is_allowlisted": True},
+    )
+
+    assert content == "done after resume"
+    assert len(first_provider.requests) == len(resumed_provider.requests) == 1
+    resumed_request = resumed_provider.requests[0]
+
+    replayed_assistant = next(
+        message for message in resumed_request["messages"] if message["role"] == "assistant"
+    )
+    assert [block["type"] for block in replayed_assistant["content"]] == [
+        "tool_use",
+        "tool_use",
+    ]
+    assert [block["id"] for block in replayed_assistant["content"]] == ["call_1", "call_2"]
+    assert all(
+        block["type"] not in {"thinking", "redacted_thinking"}
+        for block in replayed_assistant["content"]
+    )
+    _assert_replayed_tool_results(resumed_request["messages"])
+    assert execute.await_count == 2
+    assert [awaited.args for awaited in execute.await_args_list] == [
+        ("web_search", {"query": "a"}),
+        ("web_fetch", {"url": "b"}),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_anthropic_checkpoint_resume_strips_old_format_blocks(tmp_path: Path):
+    ordered_blocks, _, execute, tool_definitions = await _seed_interleaved_checkpoint(tmp_path)
+    checkpoint_file = tmp_path / "memory" / "checkpoints" / "cli_resume.json"
+    checkpoint = json.loads(checkpoint_file.read_text(encoding="utf-8"))
+    for message in checkpoint["messages"]:
+        if message.get("role") == "assistant":
+            redacted = {"type": "redacted_thinking", "data": "opaque"}
+            message["thinking_blocks"] = [
+                {"type": "thinking", "text": "plan", "signature": "sig-1"},
+                {"type": "thinking", "text": "refine", "signature": "sig-2"},
+                redacted,
+            ]
+            message["content_blocks"] = [redacted, *ordered_blocks]
+    checkpoint_file.write_text(json.dumps(checkpoint), encoding="utf-8")
+
+    resumed_provider = _FakeAnthropicProvider(
+        [LLMResponse(content="done after resume", finish_reason="end_turn")]
+    )
+    resumed_brain = _brain(tmp_path, provider=resumed_provider)
+    resumed_brain.tools.execute = execute
+    resumed_brain.tools.get_definitions = MagicMock(return_value=tool_definitions)
+    resumed_brain.context.build_static_prompt = MagicMock(return_value="STATIC original")
+    resumed_brain.context.build_runtime_block = MagicMock(return_value="LIVE original")
+    resumed_brain._resolve_provider_for_model = MagicMock(return_value=resumed_provider)
+
+    await resumed_brain._run_agent_loop(
+        [{"role": "system", "content": "placeholder"}, {"role": "user", "content": "next"}],
+        channel="cli",
+        chat_id="direct",
+        model="claude-test",
+        session_key="cli:resume",
+        metadata={"is_allowlisted": True},
+    )
+
+    replayed_assistant = next(
+        message
+        for message in resumed_provider.requests[0]["messages"]
+        if message["role"] == "assistant"
+    )
+    assert [block["type"] for block in replayed_assistant["content"]] == [
+        "tool_use",
+        "tool_use",
+    ]
+    _assert_replayed_tool_results(resumed_provider.requests[0]["messages"])
+    assert execute.await_count == 2
+
+
+@pytest.mark.parametrize(
+    "invalid_messages",
+    [
+        {"role": "user"},
+        [None, "message", 3],
+        [None, {"role": "user", "content": "go"}],
+    ],
+)
+@pytest.mark.asyncio
+async def test_invalid_checkpoint_starts_fresh_with_new_user_message(
+    tmp_path: Path, invalid_messages: object
+):
+    checkpoint_dir = tmp_path / "memory" / "checkpoints"
+    checkpoint_dir.mkdir(parents=True)
+    (checkpoint_dir / "cli_resume.json").write_text(
+        json.dumps({"messages": invalid_messages}), encoding="utf-8"
+    )
+    provider = _FakeAnthropicProvider(
+        [LLMResponse(content="fresh response", finish_reason="end_turn")]
+    )
+    brain = _brain(tmp_path, provider=provider)
+    brain.tools.get_definitions = MagicMock(return_value=[])
+    brain.context.build_static_prompt = MagicMock(return_value="STATIC")
+    brain.context.build_runtime_block = MagicMock(return_value="LIVE")
+    brain._resolve_provider_for_model = MagicMock(return_value=provider)
+
+    content, _, _ = await brain._run_agent_loop(
+        [
+            {"role": "system", "content": "placeholder"},
+            {"role": "user", "content": "new user message"},
+        ],
+        channel="cli",
+        chat_id="direct",
+        model="claude-test",
+        session_key="cli:resume",
+        metadata={"is_allowlisted": True},
+    )
+
+    assert content == "fresh response"
+    assert provider.requests[0]["messages"] == [
+        {"role": "user", "content": [{"type": "text", "text": "new user message"}]}
+    ]
 
 
 @pytest.mark.asyncio

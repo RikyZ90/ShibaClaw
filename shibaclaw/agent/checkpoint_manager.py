@@ -38,10 +38,15 @@ class CheckpointManager:
             data = {
                 "session_key": session_key,
                 "iteration": iteration,
-                # Ordered provider-native blocks are only valid within the
-                # uninterrupted request sequence that produced them.
+                # Drop thinking_blocks (assistant) and content_blocks on save and load:
+                # they cannot be safely replayed once the prompt is rebuilt on resume.
                 "messages": [
-                    {k: v for k, v in m.items() if k != "content_blocks"}
+                    {
+                        k: v
+                        for k, v in m.items()
+                        if k != "content_blocks"
+                        and not (k == "thinking_blocks" and m.get("role") == "assistant")
+                    }
                     if isinstance(m, dict)
                     else m
                     for m in messages
@@ -71,8 +76,30 @@ class CheckpointManager:
             return None
         try:
             data = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-            logger.info("CheckpointManager: Loaded checkpoint for session %s at iteration %d", session_key, data.get("iteration", 0))
-            return data.get("messages", []), data.get("iteration", 0), data.get("metadata", {})
+            messages = data.get("messages", [])
+            if not isinstance(messages, list):
+                return None
+            messages = [message for message in messages if isinstance(message, dict)]
+            if not messages:
+                return None
+            if messages[0].get("role") != "system":
+                return None
+            for message in messages:
+                message.pop("content_blocks", None)
+                if message.get("role") == "assistant":
+                    message.pop("thinking_blocks", None)
+            iteration = data.get("iteration", 0)
+            if not isinstance(iteration, int):
+                iteration = 0
+            metadata = data.get("metadata", {})
+            if not isinstance(metadata, dict):
+                metadata = {}
+            logger.info(
+                "CheckpointManager: Loaded checkpoint for session %s at iteration %d",
+                session_key,
+                iteration,
+            )
+            return messages, iteration, metadata
         except Exception as e:
             logger.error("CheckpointManager: Failed to load checkpoint for session %s: %s", session_key, e)
             return None
@@ -141,4 +168,3 @@ class TaskCheckpointManager:
         except Exception as e:
             logger.error("TaskCheckpointManager: Failed to load checkpoint for task %s: %s", task_id, e)
             return None
-
