@@ -4353,6 +4353,9 @@ slack = [
     { name = "slack-sdk" },
     { name = "slackify-markdown" },
 ]
+webrouter = [
+    { name = "webrouter" },
+]
 wecom = [
     { name = "aiohttp" },
     { name = "wecom-aibot-sdk-python" },
@@ -4434,10 +4437,11 @@ requires-dist = [
     { name = "typer", specifier = ">=0.27.2,<1.0.0" },
     { name = "uvicorn", specifier = ">=0.52.4,<1.0.0" },
     { name = "velopack", marker = "sys_platform == 'win32' and extra == 'desktop'", specifier = "==1.2.161" },
+    { name = "webrouter", marker = "extra == 'webrouter'", specifier = ">=0.19,<0.20" },
     { name = "websockets", specifier = ">=16.1.1,<17.0" },
     { name = "wecom-aibot-sdk-python", marker = "extra == 'wecom'", specifier = ">=0.1.5" },
 ]
-provides-extras = ["desktop", "audit", "rag", "rag-local", "slack", "dingtalk", "feishu", "qq", "wecom", "matrix", "mochat", "windows-native", "server", "full", "all-channels", "dev"]
+provides-extras = ["desktop", "audit", "rag", "rag-local", "slack", "dingtalk", "feishu", "qq", "wecom", "matrix", "mochat", "windows-native", "webrouter", "server", "full", "all-channels", "dev"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -5082,6 +5086,20 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/36/57/ed58088fafdf4c55a0ad6bde846502567645424d7ebf325230b9237f4085/wcwidth-0.8.3.tar.gz", hash = "sha256:d128512515fbf4612e0ff21fd6380399210318b7b54a9af59dff8454cf9730eb", size = 1458450, upload-time = "2026-08-28T18:10:06.875Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c4/0e/57f6bb3024a597b2e8ec4aee710ffe62ddc95af2e2bb1ee7a7abdc22c68c/wcwidth-0.8.3-py3-none-any.whl", hash = "sha256:d5b73dba6158a595ec9370350e7f2637bcac8d6c5e4fde34f30fcffb6103a5e4", size = 331669, upload-time = "2026-08-28T18:10:04.909Z" },
+]
+
+[[package]]
+name = "webrouter"
+version = "0.19.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4c/1f/77b116fec57c726cca9498c45ff09e3e5099ab04474d8801ea54a1ef94f2/webrouter-0.19.0.tar.gz", hash = "sha256:c3d077dc6dcce5fcce587fe49708071e42ee30e42c033b355baaba84ce7a27bb", size = 3246527, upload-time = "2026-12-16T15:22:29.654Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/38/4a/179f6fd9217b6f4a0b3c185111ec5c75dc44eefcc9d59691b5e1cbc95428/webrouter-0.19.0-py3-none-any.whl", hash = "sha256:872bea79de040f4338715ce4185c72cf35e357733b3f341074a8f40bae9cb5a7", size = 2666768, upload-time = "2026-12-16T15:22:27.505Z" },
 ]
 
 [[package]]
