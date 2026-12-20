@@ -1,6 +1,7 @@
 """Tests for Subagent Context Modes ('isolated' vs 'fork') and Prompt Cache Discipline."""
 
 import asyncio
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -78,6 +79,43 @@ def test_prepare_subagent_messages_fork(subagent_manager):
     assert messages[3]["role"] == "user"
     assert "[Subagent Task Directive (fork mode)]" in messages[3]["content"]
     assert "Implement fix for issue Y" in messages[3]["content"]
+
+
+def test_prepare_subagent_messages_fork_drops_parent_thinking_metadata(subagent_manager):
+    parent_messages = [
+        {"role": "system", "content": "Parent System Prompt"},
+        {"role": "user", "content": "Use the tools"},
+        {
+            "role": "assistant",
+            "content": None,
+            "content_blocks": [
+                {"type": "thinking", "thinking": "plan", "signature": "signed"},
+                {"type": "tool_use", "id": "lookup-1", "name": "lookup", "input": {}},
+            ],
+            "thinking_blocks": [
+                {"type": "thinking", "text": "plan", "signature": "signed"}
+            ],
+            "tool_calls": [
+                {"id": "lookup-1", "function": {"name": "lookup", "arguments": {}}}
+            ],
+        },
+        {"role": "tool", "tool_call_id": "lookup-1", "content": "result"},
+    ]
+    original_parent_messages = deepcopy(parent_messages)
+
+    messages = subagent_manager._prepare_subagent_messages(
+        system_prompt="Subagent System Prompt",
+        task="Continue independently",
+        mode="fork",
+        parent_messages=parent_messages,
+    )
+
+    assistant = next(message for message in messages if message["role"] == "assistant")
+    assert "content_blocks" not in assistant
+    assert "thinking_blocks" not in assistant
+    assert assistant["tool_calls"] == parent_messages[2]["tool_calls"]
+    assert any(message.get("tool_call_id") == "lookup-1" for message in messages)
+    assert parent_messages == original_parent_messages
 
 
 @pytest.mark.asyncio

@@ -55,6 +55,181 @@ class _FakeStream:
         return events()
 
 
+def _assistant_message(*blocks):
+    tool_calls = [
+        {
+            "id": block["id"],
+            "function": {"name": block["name"], "arguments": block.get("input", {})},
+        }
+        for block in blocks
+        if block["type"] == "tool_use"
+    ]
+    return {
+        "role": "assistant",
+        "content": "",
+        "content_blocks": list(blocks),
+        "tool_calls": tool_calls,
+    }
+
+
+def _tool_use(tool_id):
+    return {"type": "tool_use", "id": tool_id, "name": "lookup", "input": {}}
+
+
+def _tool_result(tool_id):
+    return {"role": "tool", "tool_call_id": tool_id, "content": f"result {tool_id}"}
+
+
+def _thinking(kind="thinking"):
+    if kind == "redacted_thinking":
+        return {"type": kind, "data": "opaque"}
+    return {"type": kind, "thinking": "plan", "signature": "signed"}
+
+
+@pytest.mark.asyncio
+async def test_chat_filters_invalid_native_content_blocks(monkeypatch):
+    thinker = _thinker(monkeypatch)
+    messages = [
+        {
+            "role": "assistant",
+            "content": "",
+            "content_blocks": [
+                _thinking(),
+                {"type": "text", "text": ""},
+                {"type": "text", "text": "answer"},
+                {"type": "thinking", "thinking": "unsigned", "signature": ""},
+                _thinking("redacted_thinking"),
+                _tool_use("tool-1"),
+            ],
+            "tool_calls": [
+                {
+                    "id": "tool-1",
+                    "function": {"name": "lookup", "arguments": {}},
+                }
+            ],
+        }
+    ]
+
+    await thinker.chat(messages, model="claude-opus-4-6")
+
+    assert thinker._client.messages.create.await_args.kwargs["messages"] == [
+        {
+            "role": "assistant",
+            "content": [
+                _thinking(),
+                {"type": "text", "text": "answer"},
+                _thinking("redacted_thinking"),
+                _tool_use("tool-1"),
+            ],
+        }
+    ]
+
+
+_OPEN_NO_THINKING = [
+    {"role": "user", "content": "start"},
+    _assistant_message(_tool_use("tool-1")),
+    _tool_result("tool-1"),
+]
+
+
+@pytest.mark.parametrize(
+    ("messages", "model", "expected_thinking", "keeps_temperature"),
+    [
+        (_OPEN_NO_THINKING, "claude-sonnet-4-5", None, True),
+        (
+            [*_OPEN_NO_THINKING, {"role": "user", "content": "steer"}],
+            "claude-sonnet-4-5",
+            None,
+            True,
+        ),
+        (
+            [
+                *_OPEN_NO_THINKING,
+                _assistant_message(_tool_use("tool-2")),
+                _tool_result("tool-2"),
+            ],
+            "claude-sonnet-4-5",
+            None,
+            True,
+        ),
+        (
+            [
+                {"role": "user", "content": "start"},
+                _assistant_message(_thinking(), _tool_use("tool-1")),
+                _tool_result("tool-1"),
+                _assistant_message(_tool_use("tool-2")),
+                _tool_result("tool-2"),
+            ],
+            "claude-sonnet-4-5",
+            {"type": "enabled", "budget_tokens": 16384},
+            False,
+        ),
+        (
+            [
+                {"role": "user", "content": "start"},
+                _assistant_message(_thinking("redacted_thinking"), _tool_use("tool-1")),
+                _tool_result("tool-1"),
+            ],
+            "claude-sonnet-4-5",
+            {"type": "enabled", "budget_tokens": 16384},
+            False,
+        ),
+        (
+            [
+                *_OPEN_NO_THINKING,
+                _assistant_message({"type": "text", "text": "done"}),
+                {"role": "user", "content": "next turn"},
+            ],
+            "claude-sonnet-4-5",
+            {"type": "enabled", "budget_tokens": 16384},
+            False,
+        ),
+        (
+            _OPEN_NO_THINKING,
+            "claude-opus-4-6",
+            {"type": "adaptive"},
+            False,
+        ),
+    ],
+    ids=[
+        "budget-open-loop",
+        "budget-open-loop-fresh-user-text",
+        "budget-second-loop-round",
+        "budget-thinking-prefix",
+        "budget-redacted-thinking-prefix",
+        "budget-completed-turn",
+        "adaptive-open-loop",
+    ],
+)
+@pytest.mark.parametrize("method", ["chat", "chat_streaming"])
+@pytest.mark.asyncio
+async def test_thinking_request_shape_for_tool_turns(
+    monkeypatch, messages, model, expected_thinking, keeps_temperature, method
+):
+    thinker = _thinker(monkeypatch)
+    if method == "chat_streaming":
+        thinker._client.messages.stream = Mock(return_value=_FakeStream())
+
+    await getattr(thinker, method)(
+        messages,
+        model=model,
+        max_tokens=20000,
+        temperature=0.2,
+        reasoning_effort="high",
+    )
+
+    request = (
+        thinker._client.messages.create.await_args.kwargs
+        if method == "chat"
+        else thinker._client.messages.stream.call_args.kwargs
+    )
+    if expected_thinking is None:
+        assert "thinking" not in request
+    else:
+        assert request["thinking"] == expected_thinking
+    assert (request.get("temperature") == 0.2) is keeps_temperature
+
+
 @pytest.mark.asyncio
 async def test_chat_streaming_omits_temperature_for_models_requiring_defaults(monkeypatch):
     thinker = _thinker(monkeypatch)
@@ -270,6 +445,41 @@ def test_convert_messages_without_content_blocks_keeps_legacy_replay(monkeypatch
             ],
         }
     ]
+
+
+@pytest.mark.parametrize("tool_call_kind", ["dict", "object"])
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        ('{"query": "a"}', {"query": "a"}),
+        ({"query": "a"}, {"query": "a"}),
+        (None, {}),
+        ("", {}),
+        ("not json", {}),
+        ('["not", "an", "object"]', {}),
+    ],
+    ids=["json-string", "dict", "none", "empty", "invalid-json", "non-object-json"],
+)
+def test_convert_messages_normalizes_openai_tool_arguments(
+    monkeypatch, tool_call_kind, arguments, expected
+):
+    thinker = _thinker(monkeypatch)
+    if tool_call_kind == "dict":
+        tool_call = {
+            "id": "tool-1",
+            "function": {"name": "lookup", "arguments": arguments},
+        }
+    else:
+        tool_call = SimpleNamespace(
+            id="tool-1",
+            function=SimpleNamespace(name="lookup", arguments=arguments),
+        )
+
+    _, converted = thinker._convert_messages(
+        [{"role": "assistant", "content": "", "tool_calls": [tool_call]}]
+    )
+
+    assert converted[0]["content"][0]["input"] == expected
 
 
 def test_convert_messages_replays_anthropic_content_blocks_in_original_order(monkeypatch):

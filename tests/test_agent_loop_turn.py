@@ -14,7 +14,7 @@ from shibaclaw.agent.loop import ShibaBrain
 from shibaclaw.bus.events import InboundMessage
 from shibaclaw.config.schema import ExecToolConfig, WebSearchConfig
 from shibaclaw.thinkers.anthropic_provider import AnthropicThinker
-from shibaclaw.thinkers.base import LLMResponse, ToolCallRequest
+from shibaclaw.thinkers.base import GenerationSettings, LLMResponse, ToolCallRequest
 
 
 def _brain(tmp_path: Path, provider: MagicMock | None = None) -> ShibaBrain:
@@ -174,6 +174,298 @@ def _assert_replayed_tool_results(messages):
     ]
     assert "result a" in replayed_results[0]["content"][0]["content"]
     assert "result b" in replayed_results[1]["content"][0]["content"]
+
+
+def _validate_anthropic_request(kwargs: dict) -> None:
+    """Validate documented tool pairing, input, and thinking-mode rules."""
+    messages = kwargs["messages"]
+    pending_tool_ids: set[str] = set()
+    for message in messages:
+        blocks = message.get("content") or []
+        if message["role"] == "assistant":
+            if pending_tool_ids:
+                raise ValueError("400: tool_use without matching tool_result")
+            for block in blocks:
+                if (
+                    isinstance(block, dict)
+                    and block.get("type") == "tool_use"
+                    and not isinstance(block.get("input"), dict)
+                ):
+                    raise ValueError("400: tool_use.input must be an object")
+            pending_tool_ids = {
+                block["id"]
+                for block in blocks
+                if isinstance(block, dict) and block.get("type") == "tool_use"
+            }
+        elif message["role"] == "user":
+            for block in blocks:
+                if not isinstance(block, dict) or block.get("type") != "tool_result":
+                    continue
+                tool_id = block.get("tool_use_id")
+                if tool_id not in pending_tool_ids:
+                    raise ValueError("400: orphan tool_result")
+                pending_tool_ids.remove(tool_id)
+    if pending_tool_ids:
+        raise ValueError("400: tool_use without matching tool_result")
+
+    thinking = kwargs.get("thinking")
+    model = kwargs["model"]
+    model_thinking_modes = {
+        "claude-sonnet-4-5": "manual",
+        "claude-opus-4-6": "adaptive",
+    }
+    if thinking and thinking.get("type") == "enabled" and model_thinking_modes.get(model) == "adaptive":
+        raise ValueError("400: manual thinking is unsupported for adaptive models")
+    if not thinking or thinking.get("type") != "enabled":
+        return
+
+    assistant_indexes = [
+        idx for idx, message in enumerate(messages) if message.get("role") == "assistant"
+    ]
+    if not assistant_indexes:
+        return
+    last_idx = assistant_indexes[-1]
+    last_blocks = messages[last_idx].get("content") or []
+    if not any(block.get("type") == "tool_use" for block in last_blocks):
+        return
+
+    first_idx = last_idx
+    while first_idx > 0:
+        preceding_users = []
+        cursor = first_idx - 1
+        while cursor >= 0 and messages[cursor].get("role") == "user":
+            preceding_users.append(messages[cursor])
+            cursor -= 1
+        contains_result = any(
+            block.get("type") == "tool_result"
+            for user in preceding_users
+            for block in user.get("content") or []
+            if isinstance(block, dict)
+        )
+        if not contains_result or cursor < 0 or messages[cursor].get("role") != "assistant":
+            break
+        first_idx = cursor
+
+    first_blocks = messages[first_idx].get("content") or []
+    if not first_blocks or first_blocks[0].get("type") not in {
+        "thinking",
+        "redacted_thinking",
+    }:
+        raise ValueError("400: manual thinking tool turn must start with thinking")
+
+
+class _ValidatingAnthropicStream:
+    def __init__(self, response):
+        self.response = response
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
+
+    def __aiter__(self):
+        async def events():
+            if False:
+                yield None
+
+        return events()
+
+    async def get_final_message(self):
+        return self.response
+
+
+class _ValidatingAnthropicMessages:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.requests: list[dict] = []
+
+    def stream(self, **kwargs):
+        _validate_anthropic_request(kwargs)
+        self.requests.append(deepcopy(kwargs))
+        return _ValidatingAnthropicStream(self.responses.pop(0))
+
+    async def create(self, **kwargs):
+        _validate_anthropic_request(kwargs)
+        self.requests.append(deepcopy(kwargs))
+        return self.responses.pop(0)
+
+
+def _real_anthropic_provider(model: str, responses: list[object]):
+    provider = object.__new__(AnthropicThinker)
+    provider.api_key = "test-key"
+    provider.api_base = None
+    provider.default_model = model
+    provider.generation = GenerationSettings(max_tokens=20000, reasoning_effort="high")
+    provider._claude_oauth = False
+    provider._client = SimpleNamespace(messages=_ValidatingAnthropicMessages(responses))
+    return provider
+
+
+def _anthropic_response(*blocks, stop_reason="end_turn"):
+    return SimpleNamespace(
+        content=[SimpleNamespace(**block) for block in blocks],
+        stop_reason=stop_reason,
+        usage=None,
+    )
+
+
+def test_anthropic_validator_rejects_exact_incompatible_resume_shape():
+    resumed_messages = [
+        {"role": "user", "content": [{"type": "text", "text": "go"}]},
+        {
+            "role": "assistant",
+            "content": [
+                {"type": "tool_use", "id": "call_1", "name": "web_search", "input": {}},
+                {"type": "tool_use", "id": "call_2", "name": "web_fetch", "input": {}},
+            ],
+        },
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": "a"}],
+        },
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "call_2", "content": "b"}],
+        },
+        {"role": "user", "content": [{"type": "text", "text": "resume"}]},
+    ]
+
+    with pytest.raises(ValueError, match="400: manual thinking tool turn must start"):
+        _validate_anthropic_request(
+            {
+                "model": "claude-sonnet-4-5",
+                "messages": resumed_messages,
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+            }
+        )
+
+
+def test_anthropic_validator_rejects_non_object_tool_input():
+    with pytest.raises(ValueError, match="400: tool_use.input must be an object"):
+        _validate_anthropic_request(
+            {
+                "model": "claude-opus-4-6",
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "tool_use",
+                                "id": "call_1",
+                                "name": "web_search",
+                                "input": '{"query": "a"}',
+                            }
+                        ],
+                    },
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": "call_1",
+                                "content": "a",
+                            }
+                        ],
+                    },
+                ],
+                "thinking": {"type": "adaptive"},
+            }
+        )
+
+
+def test_anthropic_validator_rejects_manual_thinking_for_adaptive_model():
+    with pytest.raises(ValueError, match="400: manual thinking is unsupported"):
+        _validate_anthropic_request(
+            {
+                "model": "claude-opus-4-6",
+                "messages": [{"role": "user", "content": [{"type": "text", "text": "go"}]}],
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+            }
+        )
+
+
+@pytest.mark.parametrize("model", ["claude-sonnet-4-5", "claude-opus-4-6"])
+@pytest.mark.asyncio
+async def test_real_anthropic_builder_resumes_checkpoint_without_reexecuting_tools(
+    tmp_path: Path, model: str
+):
+    _, _, execute, tool_definitions = await _seed_interleaved_checkpoint(tmp_path)
+    execute.side_effect = None
+    execute.return_value = "result c"
+
+    responses = []
+    if model == "claude-sonnet-4-5":
+        responses.append(
+            _anthropic_response(
+                {"type": "tool_use", "id": "call_3", "name": "web_search", "input": {"query": "c"}},
+                stop_reason="tool_use",
+            )
+        )
+    responses.extend(
+        [
+            _anthropic_response({"type": "text", "text": "done after resume"}),
+            _anthropic_response({"type": "text", "text": "done next turn"}),
+        ]
+    )
+    provider = _real_anthropic_provider(model, responses)
+    brain = _brain(tmp_path, provider=provider)
+    brain.tools.execute = execute
+    brain.tools.get_definitions = MagicMock(return_value=tool_definitions)
+    brain.context.build_static_prompt = MagicMock(return_value="STATIC original")
+    brain.context.build_runtime_block = MagicMock(return_value="LIVE original")
+    brain._resolve_provider_for_model = MagicMock(return_value=provider)
+    brain.sessions.get_or_create("cli:resume").metadata["reasoning_effort"] = "high"
+
+    content, _, _ = await brain._run_agent_loop(
+        [{"role": "system", "content": "placeholder"}, {"role": "user", "content": "resume"}],
+        channel="cli",
+        chat_id="direct",
+        model=model,
+        session_key="cli:resume",
+        metadata={"is_allowlisted": True},
+    )
+
+    assert content == "done after resume"
+    first_request = provider._client.messages.requests[0]
+    _assert_replayed_tool_results(first_request["messages"])
+    resumed_tool_uses = [
+        block
+        for message in first_request["messages"]
+        if message["role"] == "assistant"
+        for block in message.get("content") or []
+        if block.get("type") == "tool_use"
+    ]
+    assert [block["input"] for block in resumed_tool_uses] == [
+        {"query": "a"},
+        {"url": "b"},
+    ]
+    expected_execute_count = 3 if model == "claude-sonnet-4-5" else 2
+    assert execute.await_count == expected_execute_count
+    assert [call.args for call in execute.await_args_list[:2]] == [
+        ("web_search", {"query": "a"}),
+        ("web_fetch", {"url": "b"}),
+    ]
+    if model == "claude-sonnet-4-5":
+        assert len(provider._client.messages.requests) == 2
+        assert all("thinking" not in request for request in provider._client.messages.requests)
+        assert execute.await_args_list[-1].args == ("web_search", {"query": "c"})
+    else:
+        assert first_request["thinking"] == {"type": "adaptive"}
+
+    next_content, _, _ = await brain._run_agent_loop(
+        [{"role": "system", "content": "placeholder"}, {"role": "user", "content": "next"}],
+        channel="cli",
+        chat_id="direct",
+        model=model,
+        session_key="cli:resume",
+        metadata={"is_allowlisted": True},
+    )
+
+    assert next_content == "done next turn"
+    next_request = provider._client.messages.requests[-1]
+    expected_type = "enabled" if model == "claude-sonnet-4-5" else "adaptive"
+    assert next_request["thinking"]["type"] == expected_type
 
 
 @pytest.mark.asyncio

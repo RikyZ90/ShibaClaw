@@ -1,6 +1,7 @@
 """Anthropic native provider implementation using the official anthropic SDK."""
 
 import asyncio
+import json
 import os
 import re
 from typing import Any
@@ -51,6 +52,62 @@ def _thinking_mode(model: str) -> str | None:
     return None
 
 
+def _tool_input(arguments: Any) -> dict[str, Any]:
+    """Return Anthropic's object-shaped tool input from OpenAI arguments."""
+    if isinstance(arguments, dict):
+        return arguments
+    if not isinstance(arguments, str) or not arguments:
+        return {}
+    try:
+        decoded = json.loads(arguments)
+    except (TypeError, ValueError):
+        return {}
+    return decoded if isinstance(decoded, dict) else {}
+
+
+def _open_tool_turn_lacks_thinking(messages: list[dict[str, Any]]) -> bool:
+    """Return whether an open tool loop began without a thinking block."""
+    assistant_idx = next(
+        (
+            idx
+            for idx in range(len(messages) - 1, -1, -1)
+            if messages[idx].get("role") == "assistant"
+        ),
+        None,
+    )
+    if assistant_idx is None:
+        return False
+
+    content = messages[assistant_idx].get("content") or []
+    if not any(isinstance(block, dict) and block.get("type") == "tool_use" for block in content):
+        return False
+
+    # Tool results and any following user text belong to the same assistant turn.
+    while assistant_idx > 0:
+        run_start = assistant_idx
+        has_tool_result = False
+        while run_start > 0 and messages[run_start - 1].get("role") == "user":
+            run_start -= 1
+            user_content = messages[run_start].get("content") or []
+            has_tool_result |= any(
+                isinstance(block, dict) and block.get("type") == "tool_result"
+                for block in user_content
+            )
+        if not has_tool_result or run_start == 0:
+            break
+        previous_assistant = run_start - 1
+        if messages[previous_assistant].get("role") != "assistant":
+            break
+        assistant_idx = previous_assistant
+
+    first_content = messages[assistant_idx].get("content") or []
+    return not (
+        first_content
+        and isinstance(first_content[0], dict)
+        and first_content[0].get("type") in {"thinking", "redacted_thinking"}
+    )
+
+
 def _apply_thinking_kwargs(
     model: str, reasoning_effort: str | None, kwargs: dict[str, Any]
 ) -> None:
@@ -64,6 +121,10 @@ def _apply_thinking_kwargs(
 
     mode = _thinking_mode(model)
     if mode == "budget":
+        if _open_tool_turn_lacks_thinking(kwargs.get("messages", [])):
+            # Manual thinking cannot be enabled midway through an open assistant turn.
+            logger.warning("Disabling thinking for the remainder of a resumed Anthropic tool turn")
+            return
         budget_map = {
             "low": 2048,
             "medium": 4096,
@@ -214,7 +275,12 @@ class AnthropicThinker(Thinker):
                     for tc in tool_calls
                 ]
                 if content_blocks and content_block_tool_ids == tool_call_ids:
-                    new_content = [dict(blk) for blk in content_blocks]
+                    new_content = [
+                        dict(blk)
+                        for blk in content_blocks
+                        if not (blk.get("type") == "text" and not blk.get("text"))
+                        and not (blk.get("type") == "thinking" and not blk.get("signature"))
+                    ]
                 else:
                     new_content = []
                     for blk in msg.get("thinking_blocks") or []:
@@ -241,9 +307,11 @@ class AnthropicThinker(Thinker):
                                 "name": tc["function"]["name"]
                                 if isinstance(tc, dict)
                                 else tc.function.name,
-                                "input": getattr(tc.function, "arguments", None)
-                                if not isinstance(tc, dict)
-                                else (tc["function"].get("arguments") or {}),
+                                "input": _tool_input(
+                                    getattr(tc.function, "arguments", None)
+                                    if not isinstance(tc, dict)
+                                    else tc["function"].get("arguments")
+                                ),
                             }
                         )
                 if new_content:

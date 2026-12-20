@@ -194,6 +194,11 @@ class SubagentManager:
 
         if mode == "fork" and parent_messages:
             history = deepcopy(parent_messages)
+            # Signed thinking belongs to the parent's system prompt, not the fork's.
+            for message in history:
+                message.pop("content_blocks", None)
+                if message.get("role") == "assistant":
+                    message.pop("thinking_blocks", None)
             index = 0
             while index < len(history):
                 m = history[index]
