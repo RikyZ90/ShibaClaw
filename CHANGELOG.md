@@ -1,3 +1,22 @@
+## [1.1.11] - 2026-12-21
+
+### Added
+- Add WebRouter as an optional web search provider, configurable in the WebUI. ([#220](https://github.com/RikyZ90/ShibaClaw/pull/220))
+- Add configurable reasoning effort for GPT-5 and GPT-6 models. ([#213](https://github.com/RikyZ90/ShibaClaw/pull/213))
+- Support tool calls via the Azure Responses API for GPT-6.2 Sol deployments. ([#207](https://github.com/RikyZ90/ShibaClaw/pull/207))
+
+### Fixed
+- Send the correct thinking settings to current Claude models and preserve tool-call arguments and results when resuming interrupted turns. ([#218](https://github.com/RikyZ90/ShibaClaw/pull/218))
+- Omit custom temperature settings for Claude models that only accept the default and for Azure GPT-6 deployments. ([#212](https://github.com/RikyZ90/ShibaClaw/pull/212), [#205](https://github.com/RikyZ90/ShibaClaw/pull/205))
+- Send reasoning parameters to supported OpenAI o-series, GPT-5 and GPT-6 models without overriding the OpenAI SDK's default base URL. ([#209](https://github.com/RikyZ90/ShibaClaw/pull/209), [#216](https://github.com/RikyZ90/ShibaClaw/pull/216))
+- Replace the retiring Claude Opus 4.5 default in Anthropic onboarding with Claude Opus 5.5. ([#210](https://github.com/RikyZ90/ShibaClaw/pull/210))
+
+### Security
+- Require filelock 4.3.0 or later for RAG and update protobufjs to 7.6.6 in the WhatsApp bridge. ([#211](https://github.com/RikyZ90/ShibaClaw/pull/211))
+
+### Documentation
+- Align the Italian README with the English project guide. ([#219](https://github.com/RikyZ90/ShibaClaw/pull/219))
+
 ## [1.1.10] - 2026-12-03
 
 ### Security

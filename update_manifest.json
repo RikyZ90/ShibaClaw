@@ -1,56 +1,56 @@
 {
-    "version": "1.1.10",
-    "release_notes": "Security update: ship ws 8.23.0 in the WhatsApp bridge and require lxml-html-clean 0.4.7 or later for web extraction.",
+    "version": "1.1.11",
+    "release_notes": "Add optional WebRouter search and update OpenAI, Azure and Claude model support. Includes security updates for filelock and the WhatsApp bridge.",
     "changes": [
         {
             "path": "pyproject.toml",
             "overwrite": true,
-            "note": "Set the package version to v1.1.10."
+            "note": "Set ShibaClaw to 1.1.11 and require patched filelock for RAG."
         },
         {
             "path": "uv.lock",
             "overwrite": true,
-            "note": "Lock package version 1.1.10."
+            "note": "Synchronize the package version and patched dependencies."
         },
         {
             "path": "CHANGELOG.md",
             "overwrite": true,
-            "note": "Document the v1.1.10 release."
+            "note": "Document the changes shipped in v1.1.11."
         },
         {
             "path": "shibaclaw/updater/update_manifest.json",
             "overwrite": true,
-            "note": "Publish the v1.1.10 updater manifest."
+            "note": "Publish the v1.1.11 updater manifest."
         },
         {
             "path": "update_manifest.json",
             "overwrite": true,
-            "note": "Synchronize the v1.1.10 root updater manifest."
+            "note": "Synchronize the root updater manifest."
         },
         {
             "path": "shibaclaw/desktop/app.manifest",
             "overwrite": true,
-            "note": "Set the Windows application identity to v1.1.10."
+            "note": "Set the Windows application identity to 1.1.11.0."
         },
         {
             "path": "shibaclaw/webui/package.json",
             "overwrite": true,
-            "note": "Set the WebUI package version to v1.1.10."
+            "note": "Set the WebUI package version to 1.1.11."
         },
         {
             "path": "shibaclaw/webui/package-lock.json",
             "overwrite": true,
-            "note": "Synchronize WebUI package metadata."
+            "note": "Synchronize the WebUI lockfile version."
         },
         {
             "path": "plugins/shibaclaw-channel-whatsapp/shibaclaw_channel_whatsapp/bridge/package.json",
             "overwrite": true,
-            "note": "Require ws 8.23.0 or later."
+            "note": "Require patched protobufjs in the WhatsApp bridge."
         },
         {
             "path": "plugins/shibaclaw-channel-whatsapp/shibaclaw_channel_whatsapp/bridge/package-lock.json",
             "overwrite": true,
-            "note": "Lock the WhatsApp WebSocket dependency to ws 8.23.0."
+            "note": "Lock the WhatsApp bridge to patched protobufjs."
         }
     ]
 }
