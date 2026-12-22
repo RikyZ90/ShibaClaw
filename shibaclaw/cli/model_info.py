@@ -20,6 +20,7 @@ _STATIC_MODEL_COST = {
     "gpt-4o-2024-08-06": {"max_input_tokens": 128000, "max_tokens": 16384},
     "gpt-4o-2024-11-20": {"max_input_tokens": 128000, "max_tokens": 16384},
     "gpt-4o-mini": {"max_input_tokens": 128000, "max_tokens": 16384},
+    "gpt-6-luna": {"max_input_tokens": 922000, "max_tokens": 128000},
     "gpt-4-turbo": {"max_input_tokens": 128000, "max_tokens": 4096},
     "o1": {"max_input_tokens": 200000, "max_tokens": 100000},
     "o1-preview": {"max_input_tokens": 128000, "max_tokens": 32768},
