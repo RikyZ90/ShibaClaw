@@ -22,6 +22,16 @@ if TYPE_CHECKING:
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7_2) AppleWebKit/537.36"
 # Sent only on requests to You.com, so You.com can see traffic from this integration.
 YOUCOM_USER_AGENT = "youdotcom-integration/RikyZ90-ShibaClaw"
+# Sent only on requests to TinyFish, so TinyFish can see traffic from this integration.
+TINYFISH_CLIENT_NAME = "shibaclaw"
+TINYFISH_MAX_QUERY_CHARS = 2000
+_TINYFISH_ERRORS = {
+    400: "TinySearch rejected the request",
+    401: "TinyFish rejected the API key",
+    402: "TinyFish account has no credits left",
+    403: "TinySearch refused the request upstream",
+    429: "TinySearch rate limit reached, try again later",
+}
 # Total time WebRouter may spend on one search, across the keyless providers it tries in turn.
 WEBROUTER_TIMEOUT_S = 20.0
 MAX_REDIRECTS = 5  # Limit redirects to prevent DoS attacks
@@ -123,6 +133,8 @@ class WebSearchTool(Tool):
             return await self._search_youcom(query, n)
         elif provider == "webrouter":
             return await self._search_webrouter(query, n)
+        elif provider == "tinyfish":
+            return await self._search_tinyfish(query, n)
         elif provider == "brave":
             return await self._search_brave(query, n)
         else:
@@ -275,6 +287,42 @@ class WebSearchTool(Tool):
             return _format_results(query, items, n)
         except Exception as e:
             return f"Error: {e}"
+
+    async def _search_tinyfish(self, query: str, n: int) -> str:
+        """TinySearch has no count parameter and no locale here, so US/English; capped at n."""
+        # Env only: the shared Settings key usually belongs to another provider.
+        api_key = os.environ.get("TINYFISH_API_KEY", "").strip()
+        if not api_key:
+            logger.warning("TINYFISH_API_KEY not set, falling back to DuckDuckGo")
+            return await self._search_duckduckgo(query, n)
+        # httpx echoes an invalid header value in its error, so check it first.
+        if not re.fullmatch(r"[!-~]+", api_key):
+            return "Error: the TinyFish API key contains characters that are not allowed"
+        query = query[:TINYFISH_MAX_QUERY_CHARS]
+        try:
+            r = await self._get_client().get(
+                "https://api.search.tinyfish.ai",
+                params={"query": query},
+                headers={
+                    "Accept": "application/json",
+                    "X-API-Key": api_key,
+                    "X-TF-Client-Name": TINYFISH_CLIENT_NAME,
+                },
+                timeout=15.0,
+            )
+            if r.status_code in _TINYFISH_ERRORS:
+                return f"Error: {_TINYFISH_ERRORS[r.status_code]} (HTTP {r.status_code})"
+            if r.status_code >= 400:
+                return f"Error: TinySearch returned HTTP {r.status_code}"
+            items = [
+                {"title": x.get("title") or "", "url": x.get("url") or "", "content": x.get("snippet") or ""}
+                for x in r.json().get("results") or []
+                if isinstance(x, dict)
+            ]
+            return _format_results(query, items, n)
+        except Exception as e:
+            logger.warning("TinySearch failed: {}", type(e).__name__)
+            return f"Error: TinySearch request failed ({type(e).__name__})"
 
     async def _search_webrouter(self, query: str, n: int) -> str:
         """Search through WebRouter's keyless providers (optional extra: shibaclaw[webrouter]).
