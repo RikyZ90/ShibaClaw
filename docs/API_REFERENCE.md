@@ -1221,7 +1221,7 @@ Return provider list with detection status (env vars, oauth, configured keys).
       "name": "openai",
       "label": "OpenAI",
       "env_key": "OPENAI_API_KEY",
-      "default_model": "gpt-4o",
+      "default_model": "gpt-6-luna",
       "is_local": false,
       "is_oauth": false,
       "status": "env_detected"

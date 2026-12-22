@@ -111,7 +111,7 @@ class OpenAIThinker(Thinker):
         self,
         api_key: str | None = None,
         api_base: str | None = None,
-        default_model: str = "openai/gpt-4o",
+        default_model: str = "openai/gpt-6-luna",
         extra_headers: dict[str, str] | None = None,
         provider_name: str | None = None,
     ):
