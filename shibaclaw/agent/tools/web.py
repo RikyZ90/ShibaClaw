@@ -310,12 +310,14 @@ class WebSearchTool(Tool):
                 },
                 timeout=15.0,
             )
+            if r.status_code >= 400:
+                logger.warning("TinySearch returned HTTP {}", r.status_code)
             if r.status_code in _TINYFISH_ERRORS:
                 return f"Error: {_TINYFISH_ERRORS[r.status_code]} (HTTP {r.status_code})"
             if r.status_code >= 400:
                 return f"Error: TinySearch returned HTTP {r.status_code}"
             items = [
-                {"title": x.get("title") or "", "url": x.get("url") or "", "content": x.get("snippet") or ""}
+                {"title": str(x.get("title") or ""), "url": str(x.get("url") or ""), "content": str(x.get("snippet") or "")}
                 for x in r.json().get("results") or []
                 if isinstance(x, dict)
             ]
