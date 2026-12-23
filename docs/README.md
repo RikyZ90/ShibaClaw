@@ -6,6 +6,7 @@
 
 - [Windows installation, updates and local packaging](WINDOWS_INSTALLATION.md)
 - [Docker and pip installation](../README.md#quick-start)
+- [HTTPS reverse proxy deployment with Nginx or Caddy](REVERSE_PROXY.md)
 - [Integration guides](integrations/README.md): OpenAI Codex, Claude, GitHub Copilot, OpenRouter and Ollama
 - [Supported providers](../README.md#supported-providers) and [chat channels](../README.md#channels)
 - [Troubleshooting](../README.md#troubleshooting)

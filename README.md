@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/RikyZ90/ShibaClaw/main/docker-compo
 docker compose up -d     # pulls from Docker Hub
 ```
 
-Open `http://localhost:3000`, create your admin account on first launch (or sign in to an existing account), and follow the onboarding wizard. To reach it from your phone, configure authenticated access over your LAN, for example through an HTTPS reverse proxy.
+Open `http://localhost:3000`, create your admin account on first launch (or sign in to an existing account), and follow the onboarding wizard. To reach it from your phone or another machine, follow the [HTTPS reverse proxy guide](docs/REVERSE_PROXY.md) and keep authentication enabled.
 
 ### pip
 
