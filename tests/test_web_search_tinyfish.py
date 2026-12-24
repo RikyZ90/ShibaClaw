@@ -36,7 +36,7 @@ def test_tinyfish_search_request_and_format(monkeypatch):
     assert req.method == "GET" and req.url.host == "api.search.tinyfish.ai"
     assert dict(req.url.params) == {"query": "shiba"}
     assert req.headers["X-API-Key"] == "env-key"
-    assert req.headers["X-TF-Client-Name"] == "shibaclaw"
+    assert "X-TF-Client-Name" not in req.headers
     assert "1. A\n   https://example.org/a\n   snippet a" in out
     assert "2. B" in out and "3. C" not in out
 

@@ -22,8 +22,6 @@ if TYPE_CHECKING:
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7_2) AppleWebKit/537.36"
 # Sent only on requests to You.com, so You.com can see traffic from this integration.
 YOUCOM_USER_AGENT = "youdotcom-integration/RikyZ90-ShibaClaw"
-# Sent only on requests to TinyFish, so TinyFish can see traffic from this integration.
-TINYFISH_CLIENT_NAME = "shibaclaw"
 TINYFISH_MAX_QUERY_CHARS = 2000
 _TINYFISH_ERRORS = {
     400: "TinySearch rejected the request",
@@ -306,7 +304,6 @@ class WebSearchTool(Tool):
                 headers={
                     "Accept": "application/json",
                     "X-API-Key": api_key,
-                    "X-TF-Client-Name": TINYFISH_CLIENT_NAME,
                 },
                 timeout=15.0,
             )
