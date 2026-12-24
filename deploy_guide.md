@@ -89,6 +89,9 @@ curl -fsSL https://github.com/RikyZ90/ShibaClaw/releases/latest/download/install
      shibaclaw web --host 127.0.0.1 --port 3000 --with-gateway
      ```
 
+To expose the WebUI to another machine, keep it on loopback and follow the
+[reverse proxy deployment guide](docs/REVERSE_PROXY.md) for HTTPS and `/ws`.
+
 > **OpenRouter OAuth note**: the PKCE callback reuses the same WebUI URL and port, so port `3000` remains the normal WebUI port and does not require a second local server. If your WebUI is published through a reverse proxy or a different public origin, set `SHIBACLAW_OPENROUTER_CALLBACK_BASE_URL=https://your-public-webui-host` before starting ShibaClaw.
 
 ---
