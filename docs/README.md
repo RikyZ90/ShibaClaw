@@ -15,6 +15,7 @@
 
 - [Memory](../README.md#memory-system), [document knowledge base](../README.md#knowledge-base-rag) and [automations](../README.md#automation--scheduling)
 - [MCP and connected tools](../README.md#mcp--integrations)
+- [Web search providers](WEB_SEARCH_PROVIDERS.md)
 - [Project verification](PROJECT_VERIFICATION.md)
 - [Telegram AI features](TELEGRAM_AI_FEATURES.md)
 - [Apps marketplace](APPS_MARKETPLACE.md)
