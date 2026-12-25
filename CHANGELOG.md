@@ -1,3 +1,19 @@
+## [1.1.12] - 2026-12-25
+
+### Added
+- Add TinyFish (TinySearch) as an optional web search provider using the dedicated `TINYFISH_API_KEY`; fall back to DuckDuckGo when no key is configured. ([#224](https://github.com/RikyZ90/ShibaClaw/pull/224))
+
+### Fixed
+- Replace the retiring GPT-4o default with GPT-6 Luna for OpenAI onboarding and the default OpenAI thinker; existing explicit model selections are unchanged. ([#223](https://github.com/RikyZ90/ShibaClaw/pull/223))
+
+### Security
+- Raise the RAG pypdf minimum to 7.2.0 and local RAG transformers minimum to 5.25.0; lock patched versions and update the LangGraph SDK and LangSmith dependency graph to remove vulnerable orjson. ([#226](https://github.com/RikyZ90/ShibaClaw/pull/226))
+- Update the WhatsApp bridge's transitive semver dependency to 7.8.6. ([#222](https://github.com/RikyZ90/ShibaClaw/pull/222))
+
+### Documentation
+- Add reverse-proxy deployment guidance for Nginx, Caddy and Traefik, including authentication, TLS and WebSocket considerations. ([#225](https://github.com/RikyZ90/ShibaClaw/pull/225))
+- Document TinyFish configuration, fallback behavior and search-query privacy. ([#224](https://github.com/RikyZ90/ShibaClaw/pull/224))
+
 ## [1.1.11] - 2026-12-21
 
 ### Added

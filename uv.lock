@@ -4275,7 +4275,7 @@ wheels = [
 
 [[package]]
 name = "shibaclaw"
-version = "1.1.11"
+version = "1.1.12"
 source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },
