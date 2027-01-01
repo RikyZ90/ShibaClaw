@@ -30,6 +30,12 @@ _TINYFISH_ERRORS = {
     403: "TinySearch refused the request upstream",
     429: "TinySearch rate limit reached, try again later",
 }
+# Sent by SearchApi with HTTP 200 when Google has no matches.
+_SEARCHAPI_NO_RESULTS = "Google didn't return any results."
+_SEARCHAPI_ERRORS = {
+    401: "SearchApi rejected the API key",
+    429: "SearchApi rate limit reached, try again later",
+}
 # Total time WebRouter may spend on one search, across the keyless providers it tries in turn.
 WEBROUTER_TIMEOUT_S = 20.0
 MAX_REDIRECTS = 5  # Limit redirects to prevent DoS attacks
@@ -133,6 +139,8 @@ class WebSearchTool(Tool):
             return await self._search_webrouter(query, n)
         elif provider == "tinyfish":
             return await self._search_tinyfish(query, n)
+        elif provider == "searchapi":
+            return await self._search_searchapi(query, n)
         elif provider == "brave":
             return await self._search_brave(query, n)
         else:
@@ -322,6 +330,59 @@ class WebSearchTool(Tool):
         except Exception as e:
             logger.warning("TinySearch failed: {}", type(e).__name__)
             return f"Error: TinySearch request failed ({type(e).__name__})"
+
+    async def _search_searchapi(self, query: str, n: int) -> str:
+        """Google results from SearchApi: one page (about 10 results), capped at n."""
+        # Env only: the shared Settings key usually belongs to another provider.
+        api_key = os.environ.get("SEARCHAPI_API_KEY", "").strip()
+        if not api_key:
+            logger.warning("SEARCHAPI_API_KEY not set, falling back to DuckDuckGo")
+            return await self._search_duckduckgo(query, n)
+        # httpx echoes an invalid header value in its error, so check it first.
+        if not re.fullmatch(r"[!-~]+", api_key):
+            return "Error: the SearchApi API key contains characters that are not allowed"
+        try:
+            r = await self._get_client().get(
+                "https://www.searchapi.io/api/v1/search",
+                params={"engine": "google", "q": query},
+                headers={
+                    "Accept": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                },
+                timeout=30.0,
+            )
+            if r.status_code != 200:
+                logger.warning("SearchApi returned HTTP {}", r.status_code)
+                if r.status_code in _SEARCHAPI_ERRORS:
+                    return f"Error: {_SEARCHAPI_ERRORS[r.status_code]} (HTTP {r.status_code})"
+                return f"Error: SearchApi returned HTTP {r.status_code}"
+            data = r.json()
+            if data.get("error") not in (None, "", _SEARCHAPI_NO_RESULTS):
+                logger.warning("SearchApi reported a search error")
+                return "Error: SearchApi reported a search error"
+            if (data.get("search_metadata") or {}).get("status") != "Success":
+                logger.warning("SearchApi did not complete the search")
+                return "Error: SearchApi did not complete the search"
+            rows = data.get("organic_results") or []
+            if not isinstance(rows, list):
+                logger.warning("SearchApi returned malformed results")
+                return "Error: SearchApi returned malformed results"
+            items = []
+            # Copy only these fields: the response also carries base64 images.
+            for x in rows:
+                if not isinstance(x, dict) or not x.get("link"):
+                    continue
+                title = str(x.get("title") or "")
+                # A link_token means the link is a Google redirect, so name the real site.
+                if x.get("link_token") and x.get("domain"):
+                    title = f"{title} ({x['domain']})"
+                items.append(
+                    {"title": title, "url": str(x["link"]), "content": str(x.get("snippet") or "")}
+                )
+            return _format_results(query, items, n)
+        except Exception as e:
+            logger.warning("SearchApi search failed: {}", type(e).__name__)
+            return f"Error: SearchApi request failed ({type(e).__name__})"
 
     async def _search_webrouter(self, query: str, n: int) -> str:
         """Search through WebRouter's keyless providers (optional extra: shibaclaw[webrouter]).
