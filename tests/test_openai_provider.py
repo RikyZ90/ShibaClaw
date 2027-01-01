@@ -202,6 +202,39 @@ def test_openai_compatible_provider_uses_nonempty_registry_default(monkeypatch):
         asyncio.run(thinker._client.close())
 
 
+def test_edenai_gateway_uses_registry_default_and_keeps_model_prefix(monkeypatch):
+    from shibaclaw.config.schema import ProvidersConfig
+    from shibaclaw.thinkers.registry import find_by_name, find_gateway
+
+    spec = find_by_name("edenai")
+    assert spec is not None
+    assert spec.env_key == "EDENAI_API_KEY"
+    assert spec.is_gateway
+    assert find_gateway(api_base="https://api.edenai.run/v3") is spec
+    assert "edenai" in ProvidersConfig.model_fields
+
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    thinker = OpenAIThinker(
+        api_key="test-key",
+        provider_name="edenai",
+        api_base=None,
+        default_model="openai/gpt-latest",
+    )
+    completions = _FakeCompletions()
+    real_client = thinker._client
+    try:
+        assert real_client.base_url.host == "api.edenai.run"
+        assert real_client.base_url.path.rstrip("/") == "/v3"
+        thinker._client = SimpleNamespace(
+            base_url=real_client.base_url,
+            chat=SimpleNamespace(completions=completions),
+        )
+        asyncio.run(thinker.chat([{"role": "user", "content": "hi"}]))
+        assert completions.calls[0]["model"] == "openai/gpt-latest"
+    finally:
+        asyncio.run(real_client.close())
+
+
 def test_openai_compatible_provider_with_empty_default_ignores_sdk_fallback(monkeypatch):
     monkeypatch.setenv("OPENAI_BASE_URL", "https://ignored.example/v1")
     thinker = OpenAIThinker(
