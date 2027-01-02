@@ -463,6 +463,20 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         strip_model_prefix=False,
         model_overrides=(),
     ),
+    ProviderSpec(
+        name="aiapi_network",
+        keywords=("aiapi_network",),
+        env_key="AIAPI_NETWORK_API_KEY",
+        display_name="AI API (aiapi.network)",
+        env_extras=(),
+        is_gateway=True,
+        is_local=False,
+        detect_by_key_prefix="aiapi_",
+        detect_by_base_keyword="aiapi.network",
+        default_api_base="https://api.aiapi.network/v1",
+        strip_model_prefix=True,
+        model_overrides=(),
+    ),
 )
 
 

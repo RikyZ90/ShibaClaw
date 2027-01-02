@@ -188,7 +188,7 @@ ShibaClaw はネイティブ SDK を使用します —— LiteLLM プロキシ�
 
 ¹ `GEMINI_API_KEY` を設定するだけで十分です —— OpenAI 互換エンドポイントは事前設定済みです。
 
-**ゲートウェイ / プロキシ** —— OpenRouter、AiHubMix、SiliconFlow、VolcEngine、BytePlus。キー接頭辞または `api_base` で自動検出。
+**ゲートウェイ / プロキシ** —— OpenRouter、AiHubMix、SiliconFlow、VolcEngine、BytePlus、AI API (aiapi.network)。キー接頭辞または `api_base` で自動検出。
 
 **ローカル** —— Ollama、LM Studio、llama.cpp、vLLM、または任意の OpenAI 互換エンドポイント。
 

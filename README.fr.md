@@ -188,7 +188,7 @@ ShibaClaw utilise des SDK natifs —— sans proxy LiteLLM —— et résout le 
 
 ¹ Définir `GEMINI_API_KEY` suffit —— l'endpoint compatible OpenAI est pré-configuré.
 
-**Passerelle / proxy** —— OpenRouter, AiHubMix, SiliconFlow, VolcEngine, BytePlus, auto-détectés par préfixe de clé ou `api_base`.
+**Passerelle / proxy** —— OpenRouter, AiHubMix, SiliconFlow, VolcEngine, BytePlus, AI API (aiapi.network), auto-détectés par préfixe de clé ou `api_base`.
 
 **Local** —— Ollama, LM Studio, llama.cpp, vLLM, ou n'importe quel endpoint compatible OpenAI.
 

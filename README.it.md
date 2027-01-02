@@ -162,7 +162,7 @@ ShibaClaw usa adattatori specifici per provider ed endpoint compatibili con Open
 
 ¹ È sufficiente impostare `GEMINI_API_KEY`: l'endpoint compatibile con OpenAI è preconfigurato.
 
-**Gateway / proxy** — OpenRouter, AiHubMix, SiliconFlow, VolcEngine, BytePlus, rilevati automaticamente in base al prefisso della chiave o ad `api_base`.
+**Gateway / proxy** — OpenRouter, AiHubMix, SiliconFlow, VolcEngine, BytePlus, AI API (aiapi.network), rilevati automaticamente in base al prefisso della chiave o ad `api_base`.
 
 **Locali** — Ollama, LM Studio, llama.cpp, vLLM o qualsiasi endpoint compatibile con OpenAI.
 

@@ -202,6 +202,36 @@ def test_openai_compatible_provider_uses_nonempty_registry_default(monkeypatch):
         asyncio.run(thinker._client.close())
 
 
+def test_ai_api_gateway_uses_its_own_address_key_and_bare_model_ids(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://ignored.example/v1")
+    monkeypatch.setenv("OPENAI_API_KEY", "other-key")
+    monkeypatch.setenv("AIAPI_NETWORK_API_KEY", "own-key")
+    thinker = OpenAIThinker(
+        provider_name="aiapi_network",
+        default_model="aiapi_network/glm-5.3-flash",
+    )
+    try:
+        assert str(thinker._client.base_url) == "https://api.aiapi.network/v1/"
+        assert thinker._client.api_key == "own-key"
+        assert thinker._resolve_model("aiapi_network/glm-5.3-flash") == "glm-5.3-flash"
+        assert thinker._resolve_model("glm-5.3-flash") == "glm-5.3-flash"
+    finally:
+        asyncio.run(thinker._client.close())
+
+
+def test_ai_api_gateway_without_its_key_does_not_send_another_one(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "other-key")
+    monkeypatch.delenv("AIAPI_NETWORK_API_KEY", raising=False)
+    thinker = OpenAIThinker(
+        provider_name="aiapi_network",
+        default_model="aiapi_network/glm-5.3-flash",
+    )
+    try:
+        assert thinker._client.api_key == "no-key"
+    finally:
+        asyncio.run(thinker._client.close())
+
+
 def test_openai_compatible_provider_with_empty_default_ignores_sdk_fallback(monkeypatch):
     monkeypatch.setenv("OPENAI_BASE_URL", "https://ignored.example/v1")
     thinker = OpenAIThinker(
