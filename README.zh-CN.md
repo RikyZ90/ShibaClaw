@@ -187,7 +187,7 @@ ShibaClaw 使用原生 SDK —— 无 LiteLLM 代理 —— 并从所选模型�
 
 ¹ 设置 `GEMINI_API_KEY` 即可 —— OpenAI 兼容端点已预配置。
 
-**网关 / 代理** —— OpenRouter、AiHubMix、SiliconFlow、VolcEngine、BytePlus，通过密钥前缀或 `api_base` 自动检测。
+**网关 / 代理** —— OpenRouter、AiHubMix、SiliconFlow、VolcEngine、BytePlus、AI API (aiapi.network)，通过密钥前缀或 `api_base` 自动检测。
 
 **本地** —— Ollama、LM Studio、llama.cpp、vLLM，或任意 OpenAI 兼容端点。
 

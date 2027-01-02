@@ -167,6 +167,7 @@ class ProvidersConfig(Base):
     z_ai: ProviderConfig = Field(default_factory=ProviderConfig)
     opencode_zen: ProviderConfig = Field(default_factory=ProviderConfig)
     opencode_go: ProviderConfig = Field(default_factory=ProviderConfig)
+    aiapi_network: ProviderConfig = Field(default_factory=ProviderConfig)
 
 
 class HeartbeatConfig(Base):
